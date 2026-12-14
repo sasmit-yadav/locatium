@@ -87,10 +87,10 @@ export function TopNavigation({ onSearchSelect }) {
           title={t('nav.home')}
         >
           <Hexagon size={layout.iconButtonGlyph} className="text-ds-accent" strokeWidth={1.75} aria-hidden />
-          <span className="hidden text-ds-title text-ds-text-primary sm:inline">LOCATIUM</span>
+          <span className="hidden text-ds-title text-ds-text-primary lg:inline">LOCATIUM</span>
         </button>
 
-        <div className="hidden h-5 w-px bg-ds-border md:block" />
+        <div className="hidden h-5 w-px bg-ds-border lg:block" />
 
         {/* Workspaces are an expert concept; phones get the plain home + search instead. */}
         <div className="relative hidden md:block" ref={dropdownRef}>
@@ -127,7 +127,7 @@ export function TopNavigation({ onSearchSelect }) {
         </div>
       </div>
 
-      <div className="mx-ds-4 flex max-w-xl flex-1 items-center justify-center">
+      <div className="mx-ds-4 flex min-w-0 max-w-xl flex-1 items-center justify-center">
         <GlobalSearch onSelect={onSearchSelect} />
       </div>
 
@@ -157,7 +157,7 @@ export function TopNavigation({ onSearchSelect }) {
             onClick={() => setNotesOpen((open) => !open)}
           />
           {notesOpen ? (
-            <div className="absolute right-0 top-[calc(100%+4px)] z-ds-dropdown w-80 overflow-hidden rounded-ds-md border border-ds-border bg-ds-surface-raised shadow-ds-md">
+            <div className="absolute -right-12 top-[calc(100%+4px)] z-ds-dropdown w-80 max-w-[calc(100vw-2rem)] sm:right-0 overflow-hidden rounded-ds-md border border-ds-border bg-ds-surface-raised shadow-ds-md">
               <div className="border-b border-ds-border-subtle px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-ds-text-secondary">
                 Notifications
               </div>

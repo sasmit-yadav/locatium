@@ -12,9 +12,14 @@ CREATE TABLE IF NOT EXISTS aqi_stations (
   pm25 NUMERIC(6, 2),
   category TEXT,
   source TEXT NOT NULL DEFAULT 'cpcb_seed',
-  observed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  observed_at TIMESTAMPTZ,
   geom GEOMETRY(Point, 4326)
 );
+
+-- Imported measurements must supply the time of observation explicitly.
+ALTER TABLE aqi_stations ALTER COLUMN observed_at DROP DEFAULT;
+ALTER TABLE aqi_stations ALTER COLUMN observed_at DROP NOT NULL;
+UPDATE aqi_stations SET observed_at = NULL WHERE source = 'cpcb_seed' AND observed_at IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_aqi_stations_geom ON aqi_stations USING GIST (geom);
 CREATE INDEX IF NOT EXISTS idx_aqi_stations_district ON aqi_stations (district);
@@ -31,11 +36,7 @@ VALUES
   ('HR-HSR-01', 'Hisar Urban', 'Hisar', 29.1492, 75.7217, 121, 60.5, 'Moderate', ST_SetSRID(ST_MakePoint(75.7217, 29.1492), 4326)),
   ('HR-RHT-01', 'Rohtak Bypass', 'Rohtak', 28.8955, 76.6066, 138, 69.0, 'Moderate', ST_SetSRID(ST_MakePoint(76.6066, 28.8955), 4326)),
   ('HR-PNP-01', 'Panipat Refinery Area', 'Panipat', 29.3909, 76.9635, 175, 87.5, 'Moderate', ST_SetSRID(ST_MakePoint(76.9635, 29.3909), 4326))
-ON CONFLICT (station_code) DO UPDATE SET
-  aqi = EXCLUDED.aqi,
-  pm25 = EXCLUDED.pm25,
-  category = EXCLUDED.category,
-  observed_at = now();
+ON CONFLICT (station_code) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS circle_rates (
   id SERIAL PRIMARY KEY,

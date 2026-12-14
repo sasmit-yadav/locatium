@@ -86,23 +86,31 @@ async function plotSummary(req, res) {
   res.json(buildPlotSummary(result, { lang: p.lang }));
 }
 
+function plotReportCost(query, summary) {
+  const params = plotParams(query);
+  const price = query.pricePerSqYd ?? summary.land.estimatePerSqYd ?? summary.land.circleRatePerSqYd;
+  return params.area && price
+      ? calculateAcquisitionCost({
+          area: params.area,
+          unit: query.unit,
+          pricePerSqYd: price,
+          circleRatePerSqYd: summary.land.circleRatePerSqYd,
+          buyer: params.buyer,
+          areaType: params.areaType,
+          withLoan: query.withLoan == null || query.withLoan === 'true',
+          loanSharePct: query.loanSharePct,
+          interestPct: query.interestPct,
+          tenureYears: query.tenureYears,
+        })
+      : null;
+}
+
 /** The same summary as a one-page PDF, optionally with a cost estimate for `area` sq yd. */
 async function plotReport(req, res) {
   const p = plotParams(req.query);
   const result = await scoringOrchestrator.scoreLocation({ lat: p.lat, lng: p.lng, sector: p.sector }, { requestId: req.requestId });
   const summary = buildPlotSummary(result, { lang: p.lang });
-  const price = summary.land.estimatePerSqYd || summary.land.circleRatePerSqYd;
-  const cost =
-    p.area && price
-      ? calculateAcquisitionCost({
-          area: p.area,
-          pricePerSqYd: price,
-          circleRatePerSqYd: summary.land.circleRatePerSqYd,
-          buyer: p.buyer,
-          areaType: p.areaType,
-          withLoan: true,
-        })
-      : null;
+  const cost = plotReportCost(req.query, summary);
   const buffer = await renderPlotReport(summary, { cost, place: p.place });
   const name = `locatium-plot-check-${p.lang}-${p.lat.toFixed(4)}_${p.lng.toFixed(4)}.pdf`;
   res.setHeader('Content-Type', 'application/pdf');
@@ -112,6 +120,7 @@ async function plotReport(req, res) {
 }
 
 module.exports = {
+  plotReportCost,
   plotSummary,
   plotReport,
   scoreLocation,

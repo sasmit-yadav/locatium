@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { IconButton } from './IconButton';
 import { usePrefersReducedMotion } from '../../design-system/usePrefersReducedMotion';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 const SIZE = {
   sm: 'max-w-sm',
@@ -14,6 +15,7 @@ const SIZE = {
  */
 export function Modal({ title, onClose, size = 'md', footer, children, open = true }) {
   const reducedMotion = usePrefersReducedMotion();
+  const dialogRef = useDialogFocus(open);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -34,15 +36,18 @@ export function Modal({ title, onClose, size = 'md', footer, children, open = tr
       <button
         type="button"
         aria-label="Close dialog"
+        tabIndex={-1}
         className="absolute inset-0 bg-ds-surface-overlay"
         onClick={onClose}
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         className={[
-          'relative z-10 flex w-full flex-col overflow-hidden rounded-ds-lg border border-ds-border bg-ds-surface-raised shadow-ds-md',
+          'relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-ds-lg border border-ds-border bg-ds-surface-raised shadow-ds-md',
           SIZE[size] || SIZE.md,
           reducedMotion ? '' : 'animate-ds-modal-in',
         ].join(' ')}

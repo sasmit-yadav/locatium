@@ -2,8 +2,8 @@ export function TileStatusOverlay({ loading, error, onDismissError }) {
   if (!loading && !error) return null;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-ds-3 z-ds-map-controls flex justify-center px-ds-3 sm:top-ds-4">
-      {loading ? (
+    <div className="pointer-events-none absolute left-3 right-16 top-16 z-ds-map-controls flex justify-center sm:left-28 sm:top-ds-4">
+      {loading && !error ? (
         <div
           className="pointer-events-auto flex items-center gap-ds-2 rounded-ds-full border border-ds-border bg-ds-surface-raised px-ds-3 py-ds-1.5 text-ds-small text-ds-text-secondary shadow-ds-sm"
           role="status"

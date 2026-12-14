@@ -34,7 +34,7 @@ export function CheckPlotCard({ location }) {
   const lang = useLang();
   const [sector, setSector] = useState('industrial');
   const [reportLang, setReportLang] = useState(null);
-  const [costInputs, setCostInputs] = useState({ areaSqYd: null, buyer: 'man', areaType: 'urban' });
+  const [costInputs, setCostInputs] = useState(null);
   const [download, setDownload] = useState({ state: 'idle', error: '' });
   const onInputsChange = useCallback((next) => setCostInputs(next), []);
 
@@ -42,6 +42,10 @@ export function CheckPlotCard({ location }) {
   const query = useQuery({
     queryKey: ['plot-summary', lat, lng, sector, lang],
     queryFn: () => getPlotSummary({ lat, lng, sector, lang }),
+    placeholderData: (previous, previousQuery) => {
+      const key = previousQuery?.queryKey;
+      return key?.[1] === lat && key[2] === lng && key[3] === sector ? previous : undefined;
+    },
     staleTime: 5 * 60_000,
     retry: 1,
   });
@@ -56,9 +60,7 @@ export function CheckPlotCard({ location }) {
         lng,
         sector,
         lang: pdfLang,
-        area: costInputs.areaSqYd || undefined,
-        buyer: costInputs.buyer,
-        areaType: costInputs.areaType,
+        ...costInputs,
         place: location.name && location.name !== 'Selected analysis point' ? location.name : location.district,
       });
       setDownload({ state: 'done', error: '' });
@@ -101,7 +103,7 @@ export function CheckPlotCard({ location }) {
             <Loader2 size={16} className="animate-spin text-ds-accent" aria-hidden /> {t('check.loading')}
           </div>
         ) : query.isError ? (
-          <p className="mt-4 rounded-lg bg-ds-danger-subtle px-3 py-2 text-sm text-ds-danger">{t('check.error')}</p>
+          <p className="mt-4 rounded-lg bg-ds-danger-subtle px-3 py-2 text-sm text-ds-danger">{t(/outside the supported Haryana/i.test(query.error?.message) ? 'check.outside' : 'check.error')}</p>
         ) : s ? (
           <>
             <div className="mt-4 flex items-center justify-between gap-3">

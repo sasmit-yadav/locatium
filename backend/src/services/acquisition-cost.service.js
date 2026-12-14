@@ -55,7 +55,7 @@ function calculateAcquisitionCost(input = {}) {
   const sqYd = toSqYd(input.area, input.unit);
   const price = Number(input.pricePerSqYd);
   if (!sqYd) throw AppError.badRequest('Enter the plot size');
-  if (!(price > 0)) throw AppError.badRequest('Enter the price per sq yd');
+  if (!Number.isFinite(price) || price <= 0) throw AppError.badRequest('Enter the price per sq yd');
   const circle = Number(input.circleRatePerSqYd) > 0 ? Number(input.circleRatePerSqYd) : null;
   const buyer = ['man', 'woman', 'joint'].includes(input.buyer) ? input.buyer : 'man';
   const areaType = input.areaType === 'rural' ? 'rural' : 'urban';

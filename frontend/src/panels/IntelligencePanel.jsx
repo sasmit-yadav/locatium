@@ -518,7 +518,7 @@ export function IntelligencePanel({ collapsed }) {
 
   const alertsQuery = useQuery({
     queryKey: ['portal-search-alerts'],
-    queryFn: () => listSearchAlerts().catch(() => []),
+    queryFn: listSearchAlerts,
     staleTime: 1000 * 60 * 2,
   });
 
@@ -564,7 +564,7 @@ export function IntelligencePanel({ collapsed }) {
 
   async function handleSavePortfolio() {
     const name = portfolioName.trim() || `Shortlist ${new Date().toLocaleDateString('en-IN')}`;
-    const zoneIds = compareIds.length >= 2 ? compareIds : (opportunitiesQuery.data?.opportunities || []).slice(0, 5).map((z) => z.id);
+    const zoneIds = compareIds.length ? compareIds : (opportunitiesQuery.data?.opportunities || []).slice(0, 5).map((z) => z.id);
     if (!zoneIds.length) return;
     setPortfolioMsg('');
     try {
@@ -802,7 +802,7 @@ export function IntelligencePanel({ collapsed }) {
     // Below md the inspector is a bottom sheet over the map, matching the left panel.
     // As a fixed-width flex column it claimed 420px of a 375px viewport, which together
     // with the rail left the map no width at all.
-    <div className="z-ds-floating-panel flex max-h-[85vh] w-full shrink-0 flex-col border-ds-border bg-ds-surface-raised shadow-ds-sm max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:rounded-t-ds-lg max-xl:border max-xl:border-b-0 xl:h-auto xl:max-h-none xl:w-[420px] xl:border-l">
+    <div className="z-ds-floating-panel flex max-h-[min(85dvh,calc(100dvh-5rem))] w-full shrink-0 flex-col border-ds-border bg-ds-surface-raised shadow-ds-sm max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 sm:max-xl:bottom-7 max-xl:rounded-t-ds-lg max-xl:border max-xl:border-b-0 xl:h-auto xl:max-h-none xl:w-[420px] xl:border-l">
       <div className="flex shrink-0 flex-col border-b border-ds-border-subtle">
         <div className="flex items-center justify-between p-ds-3">
           <div className="flex items-center gap-ds-2 text-ds-caption uppercase tracking-wide text-ds-text-tertiary">
@@ -1219,6 +1219,7 @@ export function IntelligencePanel({ collapsed }) {
               count={opportunitiesQuery.data?.count ?? 0}
               loading={opportunitiesQuery.isLoading}
               error={opportunitiesQuery.isError ? opportunitiesQuery.error.message : ''}
+              onRetry={() => opportunitiesQuery.refetch()}
               mapHighlightCount={(opportunitiesQuery.data?.mapHighlights || []).length}
               selectedLocation={
                 selectionIsExplicit
@@ -1264,6 +1265,7 @@ export function IntelligencePanel({ collapsed }) {
               portfolioName={portfolioName}
               setPortfolioName={setPortfolioName}
               onSavePortfolio={handleSavePortfolio}
+              onLoadPortfolio={(zoneIds) => { setCompareIds(zoneIds); setInvestorReady(true); }}
               portfolioMsg={portfolioMsg}
               portfolios={portfoliosQuery.data || []}
               onPortfolioPdf={handlePortfolioPdf}
@@ -1275,7 +1277,8 @@ export function IntelligencePanel({ collapsed }) {
               alertMsg={alertMsg}
               selectedSavedSearchId={selectedSavedSearchId}
               setSelectedSavedSearchId={setSelectedSavedSearchId}
-              alerts={alertsQuery.data || []}
+              alerts={alertsQuery.data?.alerts || []}
+              monitoringEnabled={alertsQuery.data?.monitoringEnabled}
               onDeleteAlert={async (id) => {
                 await deleteSearchAlert(id);
                 queryClient.invalidateQueries({ queryKey: ['portal-search-alerts'] });

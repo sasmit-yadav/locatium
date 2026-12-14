@@ -439,6 +439,7 @@ async function subscribeSearchAlert(userId, { savedSearchId, minScoreDelta = 5 }
   if (!owner.email_verified_at) {
     throw AppError.forbidden('Please confirm your email address first (check your inbox), then try again.');
   }
+  if (process.env.INVESTOR_ALERTS_ENABLED !== 'true') throw AppError.serviceUnavailable('Scheduled email alerts are paused.');
   const email = owner.email;
   const delta = Math.min(50, Math.max(1, Number(minScoreDelta) || 5));
   const { rows: countRows } = await pool.query(

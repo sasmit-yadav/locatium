@@ -462,7 +462,7 @@ function renderExtendedSections(doc, analysis) {
     drawHeader(doc, analysis.zone.name, 'Land pricing');
     drawFooter(doc, doc.bufferedPageRange()?.count || 8);
     doc.y = 92;
-    sectionTitle(doc, 'Government floor + market comps');
+    sectionTitle(doc, 'Land price evidence');
     const fmt = (n) => (n != null ? `₹${formatNumber(n)}/sq yd` : 'N/A');
     bulletList(
       doc,
@@ -472,6 +472,8 @@ function renderExtendedSections(doc, analysis) {
           ? `Band: ${fmt(lv.estimatedLowPerSqYardInr)} – ${fmt(lv.estimatedHighPerSqYardInr)}`
           : null,
         `Gov collector floor: ${fmt(lv.circleRatePerSqYardInr)}${lv.circleRateSampleCount ? ` (n=${lv.circleRateSampleCount})` : ''}`,
+        lv.sectorProxyApplied ? 'Industrial estimate uses an adjusted alternate-sector rate.' : null,
+        lv.reserveLotCount ? `Auction reserves: ${lv.reserveLotCount} lots, excluded from completed-sale counts.` : null,
         lv.circleRateTehsil ? `Tehsil focus: ${lv.circleRateTehsil}` : null,
         lv.circleRateEffectiveFrom ? `Vintage: ${lv.circleRateEffectiveFrom}` : null,
         lv.marketAvailable

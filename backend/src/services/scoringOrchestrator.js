@@ -32,7 +32,7 @@ function scoreCacheKey(input) {
   const lng = Number(input?.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   const sector = typeof input?.sector === 'string' && input.sector.trim() ? input.sector.trim().toLowerCase() : 'industrial';
-  return `score:v1:${sector}:${lat.toFixed(3)}:${lng.toFixed(3)}`;
+  return `score:v2:${sector}:${lat}:${lng}`;
 }
 
 async function readScoreCache(scoreMemory, key) {

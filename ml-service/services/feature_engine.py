@@ -201,7 +201,7 @@ async def extract_land_features(
             FROM land_transactions
             WHERE geom IS NOT NULL
               AND sector_type = $3
-              AND source <> 'seed_comparable'
+              AND source IN ('jamabandi_deed', 'registered_deed')
               AND transaction_date >= (CURRENT_DATE - INTERVAL '36 months')
               AND ST_DWithin(
                     geom::geography,

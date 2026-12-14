@@ -131,7 +131,7 @@ async function subscribeSearchAlert(req, res) {
 
 async function listSearchAlerts(req, res) {
   const alerts = await portalService.listSearchAlerts(req.user.id);
-  res.json({ count: alerts.length, alerts });
+  res.json({ count: alerts.length, alerts, monitoringEnabled: process.env.INVESTOR_ALERTS_ENABLED === 'true' });
 }
 
 async function deleteSearchAlert(req, res) {

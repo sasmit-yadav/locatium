@@ -18,6 +18,7 @@ const WORDS = {
 };
 
 function scoreWord(score) {
+  if (score == null) return null;
   const s = Number(score);
   if (!Number.isFinite(s)) return null;
   return s >= 75 ? 'good' : s >= 55 ? 'average' : 'weak';
@@ -131,14 +132,14 @@ function buildPlotSummary(result, { lang = 'en' } = {}) {
     estimatePerSqYd: lv.estimatedPerSqYardInr || null,
     lowPerSqYd: lv.estimatedLowPerSqYardInr || null,
     highPerSqYd: lv.estimatedHighPerSqYardInr || null,
-    circleRatePerSqYd: lv.circleRatePerSqYardInr || null,
+    circleRatePerSqYd: lv.sectorProxyApplied ? null : lv.circleRatePerSqYardInr || null,
     circleRateFrom: lv.circleRateEffectiveFrom || null,
     district: displayDistrict(lv.district) || null,
     confidence: lv.confidence || null,
     salesUsed: lv.comparableSampleCount ?? lv.comparableCount ?? 0,
     lines: [],
     source:
-      lv.circleRatePerSqYardInr
+      !lv.sectorProxyApplied && lv.circleRatePerSqYardInr
         ? {
             label: L === 'hi' ? 'ज़िला उपायुक्त (DC) द्वारा जारी सर्कल रेट' : 'Circle rate notified by the Deputy Commissioner',
             district: displayDistrict(lv.district) || null,
@@ -147,9 +148,17 @@ function buildPlotSummary(result, { lang = 'en' } = {}) {
           }
         : null,
   };
-  if (land.estimatePerSqYd) land.lines.push(t.landEstimate(inr(land.estimatePerSqYd)));
+  if (land.estimatePerSqYd && lv.method !== 'circle_rate') land.lines.push(t.landEstimate(inr(land.estimatePerSqYd)));
   if (land.circleRatePerSqYd) land.lines.push(t.landFloor(inr(land.circleRatePerSqYd), land.district || '', land.circleRateFrom));
   else land.lines.push(t.noRate);
+  if (lv.sectorProxyApplied) {
+    land.lines.push(L === 'hi' ? 'औद्योगिक कीमत का अनुमान दूसरी श्रेणी की दर से लगाया गया है।' : 'Industrial estimate uses an adjusted rate from another land-use category.');
+  }
+  if (lv.reserveLotCount > 0) {
+    land.lines.push(L === 'hi'
+      ? `नीलामी में ${lv.reserveLotCount} भूखंडों के शुरुआती दाम मिले। ये बिक्री में चुकाई गई कीमतें नहीं हैं।`
+      : `Auction reserves found for ${lv.reserveLotCount} lots. These are opening prices. Completed sales used: ${land.salesUsed}.`);
+  }
   if (land.estimatePerSqYd && (land.confidence === 'low' || land.salesUsed <= 2)) watch.push(t.priceUncertain);
 
   return {

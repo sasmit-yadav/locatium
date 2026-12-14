@@ -15,11 +15,11 @@ export async function getPlotSummary({ lat, lng, sector = 'industrial', lang = '
 }
 
 /** Downloads the one-page PDF and hands it to the browser as a file. */
-export async function downloadPlotReport({ lat, lng, sector, lang, area, buyer, areaType, place }) {
+export async function downloadPlotReport({ lat, lng, sector, lang, place, ...scenario }) {
   const params = new URLSearchParams({ lat: String(lat), lng: String(lng), sector, lang });
-  if (area) params.set('area', String(area));
-  if (buyer) params.set('buyer', buyer);
-  if (areaType) params.set('areaType', areaType);
+  for (const key of ['area', 'unit', 'pricePerSqYd', 'buyer', 'areaType', 'withLoan', 'loanSharePct', 'interestPct', 'tenureYears']) {
+    if (scenario[key] != null) params.set(key, String(scenario[key]));
+  }
   if (place) params.set('place', place);
   const res = await authFetch(`${getMapsApiOrigin()}/api/analysis/plot-report?${params}`);
   if (!res.ok) {

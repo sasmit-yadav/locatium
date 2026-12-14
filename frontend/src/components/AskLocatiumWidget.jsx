@@ -144,6 +144,12 @@ function OppList({ opportunities, onFly }) {
 
 export function AskLocatiumWidget() {
   const [open, setOpen] = useState(false);
+  useEffect(() => useDashboardStore.subscribe((state, previous) => {
+    if (window.innerWidth < 1280 && !state.rightCollapsed &&
+        (previous.rightCollapsed || previous.selectedLocation !== state.selectedLocation)) {
+      setOpen(false);
+    }
+  }), []);
   const [expanded, setExpanded] = useState(false);
   const reduceMotion = usePrefersReducedMotion();
   const t = useT();
@@ -641,6 +647,8 @@ export function AskLocatiumWidget() {
 
   const shellBase =
     'pointer-events-auto fixed flex flex-col overflow-hidden border border-ds-border-default bg-ds-surface-raised shadow-2xl shadow-black/20';
+  const sheetVisible = (panel.viewportWidth < 1280 && !rightCollapsedForLayout) ||
+    (panel.viewportWidth < 1024 && !leftCollapsedForLayout);
   let shellClass;
   let shellStyle;
   if (expanded) {
@@ -667,7 +675,7 @@ export function AskLocatiumWidget() {
   return (
     <>
       <AnimatePresence>
-        {!open && !(panel.compact && !rightCollapsedForLayout) && (
+        {!open && !sheetVisible && (
           <motion.button
             key="launcher"
             type="button"
@@ -679,7 +687,7 @@ export function AskLocatiumWidget() {
             whileHover={reduceMotion ? undefined : { y: -2 }}
             whileTap={reduceMotion ? undefined : { scale: 0.96 }}
             className={`pointer-events-auto fixed z-[1100] flex items-center gap-2 rounded-full border border-ds-border-default bg-ds-surface-raised text-sm font-medium text-ds-text-primary shadow-lg shadow-black/15 transition-colors hover:border-ds-accent hover:text-ds-accent ${
-              panel.launcherStyle ? 'px-4 py-2.5' : 'bottom-5 right-[76px] h-14 w-14 justify-center'
+              panel.launcherStyle ? 'px-4 py-2.5' : 'bottom-8 right-[72px] h-14 w-14 justify-center'
             }`}
             aria-label="Ask LOCATIUM copilot"
           >

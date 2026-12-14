@@ -1,5 +1,3 @@
-/* Zone cards intentionally close over the current investor workflow callbacks. */
-/* eslint-disable react-hooks/static-components */
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -19,6 +17,7 @@ import { MethodBadge } from './MethodBadge';
 import { ScoreWord } from './ui/ScoreWord';
 import { Disclaimer } from './ui/Disclaimer';
 import { useT } from '../i18n';
+import { openAccountDialog, useAuthStore } from '../services/auth';
 
 function formatInr(value) {
   if (value == null || Number.isNaN(Number(value))) return 'N/A';
@@ -72,11 +71,11 @@ function plainVerdict(verdict, score, t) {
   return { label: t('inv.verdict.weak'), tone: 'muted' };
 }
 
-function confidenceTip(confidence, marketAvailable, compsN, t) {
+function confidenceTip(confidence, marketAvailable, compsN, t, hasOfficialRate) {
+  if (!marketAvailable) return t(hasOfficialRate ? 'inv.tip.noMarket' : 'inv.tip.noEvidence');
   if (confidence === 'high') return t('inv.tip.high');
   if (confidence === 'medium') return t('inv.tip.medium');
   if (marketAvailable && (compsN || 0) <= 2) return t('inv.tip.lowComps');
-  if (!marketAvailable) return t('inv.tip.noMarket');
   return t('inv.tip.other');
 }
 
@@ -131,6 +130,23 @@ const BUDGET_VALUES = [
   { value: 'high', key: 'high' },
 ];
 
+function ChoiceCard({ active, title, blurb, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-xl border px-3 py-3 text-left transition ${
+        active
+          ? 'border-ds-accent bg-ds-accent-subtle shadow-sm'
+          : 'border-ds-border-subtle bg-ds-surface-sunken hover:border-ds-accent/50'
+      }`}
+    >
+      <div className="text-sm font-bold text-ds-text-primary">{title}</div>
+      <div className="mt-1 text-[11px] leading-4 text-ds-text-secondary">{blurb}</div>
+    </button>
+  );
+}
+
 export function InvestorPublicSection({
   filters,
   updateFilter,
@@ -140,6 +156,7 @@ export function InvestorPublicSection({
   count = 0,
   loading,
   error,
+  onRetry,
   mapHighlightCount = 0,
   selectedLocation,
   expandedZoneId,
@@ -159,6 +176,7 @@ export function InvestorPublicSection({
   portfolioName,
   setPortfolioName,
   onSavePortfolio,
+  onLoadPortfolio,
   portfolioMsg,
   portfolios = [],
   onPortfolioPdf,
@@ -168,6 +186,7 @@ export function InvestorPublicSection({
   selectedSavedSearchId,
   setSelectedSavedSearchId,
   alerts = [],
+  monitoringEnabled,
   onDeleteAlert,
   pipelineStages,
   pipelineItems,
@@ -175,6 +194,8 @@ export function InvestorPublicSection({
   onSearchReady,
 }) {
   const t = useT();
+  const user = useAuthStore((state) => state.user);
+  const isGuest = !user || user.is_demo;
   const USE_OPTIONS = USE_VALUES.map((value) => ({ value, title: t(`inv.use.${value}`), blurb: t(`inv.use.${value}.blurb`) }));
   const BUDGET_OPTIONS = BUDGET_VALUES.map(({ value, key }) => ({
     value,
@@ -227,27 +248,12 @@ export function InvestorPublicSection({
     onSearchReady?.();
   }
 
-  function ChoiceCard({ active, title, blurb, onClick }) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className={`rounded-xl border px-3 py-3 text-left transition ${
-          active
-            ? 'border-ds-accent bg-ds-accent-subtle shadow-sm'
-            : 'border-ds-border-subtle bg-ds-surface-sunken hover:border-ds-accent/50'
-        }`}
-      >
-        <div className="text-sm font-bold text-ds-text-primary">{title}</div>
-        <div className="mt-1 text-[11px] leading-4 text-ds-text-secondary">{blurb}</div>
-      </button>
-    );
-  }
-
-  function ZoneCard({ zone, index, featured = false }) {
+  function renderZoneCard({ zone, index, featured = false }) {
     const verdict = plainVerdict(zone.verdict, zone.opportunityScore, t);
     const compsN = zone.landValue?.comparableSampleCount ?? zone.landValue?.comparableCount ?? 0;
-    const tip = confidenceTip(zone.landValue?.confidence, zone.landValue?.marketAvailable, compsN, t);
+    const officialRate = zone.landValue?.circleRatePerSqYardInr;
+    const proxy = zone.landValue?.sectorProxyApplied;
+    const tip = confidenceTip(zone.landValue?.confidence, zone.landValue?.marketAvailable, compsN, t, Boolean(officialRate));
     const rate =
       zone.landValue?.estimatedPerSqYardInr ||
       zone.landValue?.circleRatePerSqYardInr ||
@@ -262,6 +268,7 @@ export function InvestorPublicSection({
 
     return (
       <div
+        key={zone.id}
         className={`rounded-xl border px-3 py-3 transition ${
           featured
             ? 'border-ds-accent/40 bg-gradient-to-br from-ds-accent-subtle/80 to-ds-surface-sunken'
@@ -293,8 +300,8 @@ export function InvestorPublicSection({
               <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
                 {rate ? (
                   <span className="rounded-md bg-ds-surface-raised px-1.5 py-0.5 text-ds-text-secondary">
-                    {t('inv.rate', { rate: Number(rate).toLocaleString('en-IN') })}
-                    {zone.landValue?.circleRateEffectiveFrom
+                    {t(proxy ? 'inv.rateProxy' : Number(rate) === Number(officialRate) ? 'inv.rateOfficial' : 'inv.rateEstimate', { rate: Number(rate).toLocaleString('en-IN') })}
+                    {officialRate && zone.landValue?.circleRateEffectiveFrom
                       ? ` · ${t('inv.rateFrom', { date: zone.landValue.circleRateEffectiveFrom })}`
                       : ''}
                   </span>
@@ -307,7 +314,7 @@ export function InvestorPublicSection({
                   <span className="rounded-md bg-ds-surface-raised px-1.5 py-0.5 text-ds-text-secondary">
                     {t('inv.deals', { n: compsN })}
                   </span>
-                ) : rate ? (
+                ) : officialRate ? (
                   <span className="rounded-md bg-ds-surface-raised px-1.5 py-0.5 text-ds-text-tertiary">
                     {t('inv.officialOnly')}
                   </span>
@@ -426,7 +433,7 @@ export function InvestorPublicSection({
             {t('inv.intro')}
           </p>
         </div>
-        {started ? (
+        {started && !loading && !error ? (
           <div className="rounded-lg border border-ds-warning/30 bg-ds-warning-subtle px-2 py-1 text-[11px] font-bold text-ds-warning">
             {t('inv.matches', { n: count })}
           </div>
@@ -618,7 +625,10 @@ export function InvestorPublicSection({
           ) : null}
 
           {error ? (
-            <div className="rounded-lg border border-ds-danger/40 bg-ds-danger-subtle p-3 text-xs text-ds-danger">{error}</div>
+            <div role="alert" className="rounded-lg border border-ds-danger/40 bg-ds-danger-subtle p-3 text-xs text-ds-danger">
+              {t('inv.searchError')}{' '}
+              <button type="button" onClick={onRetry} className="font-semibold underline underline-offset-2">{t('gate.retry')}</button>
+            </div>
           ) : null}
 
           {loading ? (
@@ -628,7 +638,7 @@ export function InvestorPublicSection({
             </div>
           ) : null}
 
-          {!loading && !opportunities.length ? (
+          {!loading && !error && !opportunities.length ? (
             <div className="rounded-xl border border-dashed border-ds-border-subtle bg-ds-surface-sunken px-4 py-6 text-center">
               <AlertTriangle size={18} className="mx-auto text-ds-warning" />
               <div className="mt-2 text-sm font-semibold text-ds-text-primary">{t('inv.none')}</div>
@@ -648,12 +658,21 @@ export function InvestorPublicSection({
             </div>
           ) : null}
 
+          {isGuest ? (
+            <p className="text-xs leading-5 text-ds-text-secondary">
+              {t('inv.guestRetention')}{' '}
+              <button type="button" onClick={() => openAccountDialog('signup')} className="font-semibold text-ds-accent underline underline-offset-2">
+                {t('inv.keepWork')}
+              </button>
+            </p>
+          ) : null}
+
           {top ? (
             <div>
               <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-ds-text-tertiary">
                 {t('inv.best')}
               </div>
-              <ZoneCard zone={top} index={0} featured />
+              {renderZoneCard({ zone: top, index: 0, featured: true })}
             </div>
           ) : null}
 
@@ -663,9 +682,7 @@ export function InvestorPublicSection({
                 {t('inv.others')}
               </div>
               <div className="space-y-2">
-                {rest.map((zone, i) => (
-                  <ZoneCard key={zone.id} zone={zone} index={i + 1} />
-                ))}
+                {rest.map((zone, i) => renderZoneCard({ zone, index: i + 1 }))}
               </div>
             </div>
           ) : null}
@@ -676,9 +693,7 @@ export function InvestorPublicSection({
                 {t('inv.more', { n: more.length })}
               </summary>
               <div className="mt-2 space-y-2">
-                {more.map((zone, i) => (
-                  <ZoneCard key={zone.id} zone={zone} index={i + 5} />
-                ))}
+                {more.map((zone, i) => renderZoneCard({ zone, index: i + 5 }))}
               </div>
             </details>
           ) : null}
@@ -710,14 +725,15 @@ export function InvestorPublicSection({
           {/* Alerts always go to the signed-in account's own confirmed email. */}
           <button
             type="button"
+            disabled={monitoringEnabled !== true}
             onClick={onSubscribeAlert}
             className="h-9 w-full rounded-lg border border-ds-border-subtle px-3 text-xs font-semibold hover:border-ds-accent"
           >
-            Email me if better matches appear
+            {t(monitoringEnabled === false ? 'alerts.paused' : 'alerts.subscribe')}
           </button>
           {alertMsg ? <div className="text-xs text-ds-text-secondary">{alertMsg}</div> : null}
 
-          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               value={saveSearchName}
@@ -936,6 +952,11 @@ export function InvestorPublicSection({
                   <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-md bg-ds-surface-raised p-2 text-[11px]">
                     <span className="font-semibold text-ds-text-primary">{p.name}</span>
                     <span className="text-ds-text-secondary">{p.zoneIds?.length || 0} zones</span>
+                      {p.zoneIds?.length >= 2 && p.zoneIds.length <= 4 ? (
+                        <button type="button" onClick={() => onLoadPortfolio(p.zoneIds)} className="rounded border border-ds-border-subtle px-2 py-0.5 hover:border-ds-accent">
+                          {t('inv.compare')}
+                        </button>
+                      ) : null}
                     {p.shareToken ? (
                       <button
                         type="button"
@@ -965,7 +986,7 @@ export function InvestorPublicSection({
 
           {alerts.length ? (
             <div className="rounded-lg border border-ds-border-subtle bg-ds-surface-sunken p-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-ds-text-tertiary">Active alerts</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-ds-text-tertiary">{t('alerts.saved')}</div>
               <div className="mt-2 space-y-1 text-[11px] text-ds-text-secondary">
                 {alerts.map((a) => (
                   <div key={a.id} className="flex items-center justify-between gap-2">

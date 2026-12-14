@@ -16,7 +16,7 @@ async function findComparableSites(location, sector, { radiusKm = 10, limit = 12
          SELECT ST_Y(geom) AS lat, ST_X(geom) AS lng, price_per_sq_yard_inr, district
          FROM land_transactions
          WHERE geom IS NOT NULL
-           AND source <> 'seed_comparable'
+           AND source IN ('jamabandi_deed', 'registered_deed')
            AND sector_type = $4
            AND transaction_date >= (CURRENT_DATE - INTERVAL '36 months')
            AND ST_DWithin(

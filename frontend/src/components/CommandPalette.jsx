@@ -43,18 +43,17 @@ export function CommandPalette() {
 
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 2) {
-      setRemoteResults([]);
-      setPlaceResults([]);
-      return undefined;
-    }
+    setRemoteResults([]);
+    setPlaceResults([]);
+    setLoadingRemote(open && q.length >= 2);
+    if (!open || q.length < 2) return undefined;
 
     let cancelled = false;
     const timeout = setTimeout(async () => {
-      setLoadingRemote(true);
+
       // Ranked places (villages, sectors, plots…) come back fast and go first; the slower
       // all-layer feature search fills in below.
-      searchPlaces(q, { limit: 8 })
+      const places = searchPlaces(q, { limit: 8 })
         .then((json) => {
           if (cancelled) return;
           setPlaceResults(
@@ -109,6 +108,7 @@ export function CommandPalette() {
       } catch {
         /* ignore search errors in palette */
       } finally {
+        await places;
         if (!cancelled) setLoadingRemote(false);
       }
     }, 220);
@@ -117,12 +117,18 @@ export function CommandPalette() {
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [query, flyTo, openInspector, t]);
+  }, [open, query, flyTo, openInspector, t]);
 
   const suggestions = useMemo(() => {
     const q = query.toLowerCase().trim();
     const items = [];
 
+    if (!q) {
+      return ['Gurugram', 'Hisar', 'Ambala'].flatMap((name) => filterHaryanaPlaces(name).slice(0, 1)).map((place) => ({
+        id: place.id, label: place.label, type: t('search.kind.town'), icon: MapPin,
+        action: () => { flyTo({ ...place, name: place.label }); openInspector('overview'); },
+      }));
+    }
     if (q.length >= 2) items.push(...placeResults);
 
     const commands = [
@@ -164,21 +170,23 @@ export function CommandPalette() {
         subtitle: 'Gazetteer',
         type: 'place',
         icon: MapPin,
-        action: () =>
+        action: () => {
           flyTo({
             lng: item.lng,
             lat: item.lat,
             zoom: item.zoom || 12,
             name: item.label,
             type: 'Gazetteer',
-          }),
+          });
+          openInspector('overview');
+        },
       }));
       items.push(...local);
     }
 
     items.push(...remoteResults);
     return items.slice(0, q ? 15 : 10);
-  }, [query, remoteResults, placeResults, setActiveWorkspace, setBasemapId, toggleLayer, flyTo]);
+  }, [query, remoteResults, placeResults, setActiveWorkspace, setBasemapId, toggleLayer, flyTo, openInspector, t]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -201,7 +209,7 @@ export function CommandPalette() {
   }
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)} size="lg" title="Search">
+    <Modal open={open} onClose={() => setOpen(false)} size="lg" title={t('search.dialog')}>
       <div className="flex items-center gap-ds-3 border-b border-ds-border-subtle pb-ds-3">
         <Search size={layout.iconButtonGlyph} className="text-ds-text-tertiary" aria-hidden />
         <input
@@ -250,10 +258,10 @@ export function CommandPalette() {
             </Card>
           );
         })}
-        {suggestions.length === 0 ? (
+        {!loadingRemote && suggestions.length === 0 ? (
           <EmptyState
             icon={Search}
-            title="No matches"
+            title={t('search.empty')}
             description={t('search.tip')}
           />
         ) : null}

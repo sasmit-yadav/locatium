@@ -2,10 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { LoaderCircle, RefreshCw, ServerOff } from 'lucide-react';
 import { getMapsApiOrigin } from '../config/api';
 
+import { useLangStore, useT } from '../i18n';
+
 const RETRY_DELAY_MS = 4_000;
 const REQUEST_TIMEOUT_MS = 80_000;
 
 export function ServiceGate({ children }) {
+  const t = useT();
+  const { lang, setLang } = useLangStore();
   const [state, setState] = useState({ status: 'checking', message: '' });
 
   const check = useCallback(async () => {
@@ -22,14 +26,8 @@ export function ServiceGate({ children }) {
         throw new Error(body.detail || 'The data service is still starting');
       }
       setState({ status: 'ready', message: '' });
-    } catch (error) {
-      setState({
-        status: 'waiting',
-        message:
-          error.name === 'AbortError'
-            ? 'The service took too long to respond'
-            : error.message || 'The service is unavailable',
-      });
+    } catch {
+      setState({ status: 'waiting' });
     } finally {
       clearTimeout(timeout);
     }
@@ -55,14 +53,9 @@ export function ServiceGate({ children }) {
         <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-ds-accent-subtle text-ds-accent">
           {waiting ? <ServerOff size={26} /> : <LoaderCircle className="animate-spin" size={26} />}
         </div>
-        <h1 className="font-display text-xl font-bold">
-          {waiting ? 'Waking the location engine' : 'Connecting to LOCATIUM'}
-        </h1>
-        <p className="mt-3 text-sm leading-6 text-ds-text-secondary">
-          {waiting
-            ? `${state.message}. Free showcase services can need about a minute to wake; retrying automatically.`
-            : 'Checking the API, PostGIS data, and cache before loading the map.'}
-        </p>
+        <button type="button" onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')} className="mb-3 min-h-11 rounded-lg px-3 font-semibold text-ds-accent" aria-label={t('nav.languageTitle')}>{t('nav.language')}</button>
+        <h1 role="status" className="font-display text-xl font-bold">{t(waiting ? 'gate.wait' : 'gate.connect')}</h1>
+        <p className="mt-3 text-sm leading-6 text-ds-text-secondary">{t(waiting ? 'gate.retrying' : 'gate.loading')}</p>
         {waiting ? (
           <button
             type="button"
@@ -70,7 +63,7 @@ export function ServiceGate({ children }) {
             className="mt-6 inline-flex items-center gap-2 rounded-lg bg-ds-accent px-4 py-2 text-sm font-semibold text-ds-text-inverse"
           >
             <RefreshCw size={16} />
-            Retry now
+            {t('gate.retry')}
           </button>
         ) : null}
       </section>

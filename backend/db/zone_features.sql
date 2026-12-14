@@ -206,7 +206,7 @@ SELECT
     FROM land_transactions lt
     WHERE lt.geom IS NOT NULL
       AND lt.sector_type = 'industrial'
-      AND lt.source <> 'seed_comparable'
+      AND lt.source IN ('jamabandi_deed', 'registered_deed')
       AND lt.transaction_date >= (CURRENT_DATE - INTERVAL '36 months')
       AND ST_DWithin(
             lt.geom::geography,
@@ -219,7 +219,7 @@ SELECT
     FROM land_transactions lt
     WHERE lt.geom IS NOT NULL
       AND lt.sector_type = 'industrial'
-      AND lt.source <> 'seed_comparable'
+      AND lt.source IN ('jamabandi_deed', 'registered_deed')
       AND lt.transaction_date >= (CURRENT_DATE - INTERVAL '36 months')
       AND ST_DWithin(
             lt.geom::geography,

@@ -34,11 +34,11 @@ const PLOT_SOURCES = [
 ];
 
 function normalizePlotStatus(raw, table) {
-  const s = String(raw || '').toLowerCase();
+  const s = String(raw || '').trim().toLowerCase();
   if (!raw) return table === 'hsvp_plots' ? 'listed' : 'unknown';
-  if (/vacant|available|open|unsold|for sale/i.test(s)) return 'available';
-  if (/allot|occupied|leased|sold|allotted/i.test(s)) return 'allotted';
-  if (/clu|under process|pending/i.test(s)) return 'under_clu';
+  if (['available', 'for sale', 'available for allotment'].includes(s)) return 'available';
+  if (['allotted', 'occupied', 'leased', 'sold'].includes(s)) return 'allotted';
+  if (['clu', 'under process', 'pending clu'].includes(s)) return 'under_clu';
   return 'unknown';
 }
 
@@ -236,6 +236,17 @@ async function queryPlotsInZone(pool, source, zone, sector) {
   };
 }
 
+function summarizeZoneInventory(plots) {
+  const inZone = plots.filter((p) => p.matchMode === 'intersect' || p.matchMode === 'self');
+  const available = inZone.filter((p) => p.status === 'available').length;
+  const allotted = inZone.filter((p) => p.status === 'allotted').length;
+  return {
+    total: plots.length, inZone: inZone.length, available, allotted,
+    unknown: plots.length - available - allotted,
+    aggregateStatus: available ? 'available' : allotted > inZone.length / 2 ? 'mostly_allotted' : inZone.length ? 'mixed' : 'boundary_only',
+  };
+}
+
 async function getPlotInventoryForZone(zone, sector = 'industrial') {
   const pool = getPool();
   if (!pool) return { count: 0, plots: [], summary: null, policyLinks: [], matchMode: 'unavailable' };
@@ -263,9 +274,8 @@ async function getPlotInventoryForZone(zone, sector = 'industrial') {
     matchModes.push('self');
   }
 
-  const plots = batches.flatMap((b) => b.plots);
-  const available = plots.filter((p) => p.status === 'available').length;
-  const allotted = plots.filter((p) => p.status === 'allotted').length;
+  const plots = batches.flatMap((batch) => batch.plots.map((plot) => ({ ...plot, matchMode: batch.matchMode })));
+  const summary = summarizeZoneInventory(plots);
   const aggregateMatchMode = matchModes.includes('intersect')
     ? 'intersect'
     : matchModes.includes('nearby')
@@ -284,16 +294,9 @@ async function getPlotInventoryForZone(zone, sector = 'industrial') {
     count: plots.length,
     plots,
     matchMode: aggregateMatchMode,
-    summary: {
-      total: plots.length,
-      available,
-      allotted,
-      unknown: plots.length - available - allotted,
-      aggregateStatus:
-        available > 0 ? 'available' : allotted > plots.length / 2 ? 'mostly_allotted' : plots.length ? 'mixed' : 'boundary_only',
-    },
+    summary,
     policyLinks: policyLinks.map((p) => ({ title: p.title, citation: p.citation, excerpt: p.excerpt?.slice(0, 180) })),
   };
 }
 
-module.exports = { getPlotInventoryForZone, normalizePlotStatus };
+module.exports = { getPlotInventoryForZone, normalizePlotStatus, summarizeZoneInventory };

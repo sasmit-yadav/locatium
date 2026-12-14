@@ -184,7 +184,7 @@ export async function listSearchAlerts() {
   const origin = getMapsApiOrigin();
   const res = await authFetch(`${origin}/api/portal/search-alerts`);
   const data = await parseJsonResponse(res, 'Failed to list alerts');
-  return data.alerts || [];
+  return { alerts: data.alerts || [], monitoringEnabled: data.monitoringEnabled === true };
 }
 
 export async function deleteSearchAlert(id) {

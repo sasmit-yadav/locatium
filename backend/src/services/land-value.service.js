@@ -316,20 +316,7 @@ async function resolveCircleMedian(pool, location, districtNames, sector) {
   };
 }
 
-/**
- * Resolving "which district is this point in?" costs ~140ms, because it measures the
- * point against 22 very detailed district multipolygons. A full-district investor scan
- * called it once per candidate (1,564 in Gurugram), which alone accounted for most of a
- * multi-minute cold scan.
- *
- * Two ways out, in order of preference:
- *  1. The caller usually already knows the district (the zone row carries it, resolved
- *     from the same `district_boundary` table), so it can pass `districtHint` and skip
- *     the query entirely — exact, not an approximation.
- *  2. Otherwise memoise by a ~111 m cell. Districts are tens of kilometres across, so a
- *     cell that small cannot straddle a boundary in any way that changes the answer.
- */
-const DISTRICT_CELL_DECIMALS = 3;
+// Cache exact coordinates so adjacent pins can fall on opposite sides of a border.
 const DISTRICT_MEMO_TTL_MS = 30 * 60 * 1000;
 const DISTRICT_MEMO_MAX = 5000;
 const districtMemo = new Map();
@@ -338,7 +325,7 @@ const districtMemo = new Map();
 const PLACEHOLDER_DISTRICTS = new Set(['haryana', '']);
 
 function districtCellKey(location) {
-  return `${Number(location.lng).toFixed(DISTRICT_CELL_DECIMALS)},${Number(location.lat).toFixed(DISTRICT_CELL_DECIMALS)}`;
+  return `${Number(location.lng)},${Number(location.lat)}`;
 }
 
 async function resolveDistrictForPoint(pool, location, districtHint) {
@@ -352,8 +339,8 @@ async function resolveDistrictForPoint(pool, location, districtHint) {
   const districtRow = await pool.query(
     `SELECT COALESCE(NULLIF(TRIM(n_d_name), ''), NULLIF(TRIM(dis_abb), '')) AS district
      FROM district_boundary
-     WHERE geom IS NOT NULL
-     ORDER BY geom <-> ST_SetSRID(ST_MakePoint($1, $2), 4326)
+     WHERE ST_Covers(geom, ST_SetSRID(ST_MakePoint($1, $2), 4326))
+     ORDER BY district
      LIMIT 1`,
     [location.lng, location.lat]
   );
@@ -419,7 +406,7 @@ async function estimateLandValue(location, sector = 'industrial', options = {}) 
        FROM land_transactions
        WHERE geom IS NOT NULL
          AND sector_type = $3
-         AND source <> 'seed_comparable'
+         AND source IN ('jamabandi_deed', 'registered_deed')
          AND transaction_date >= (CURRENT_DATE - make_interval(months => $4::int))
          AND ST_DWithin(
                geom::geography,
@@ -431,6 +418,17 @@ async function estimateLandValue(location, sector = 'industrial', options = {}) 
       [location.lng, location.lat, normalizedSector, COMPS_MONTHS, COMPS_RADIUS_M, COMPS_LIMIT]
     );
 
+    // Reserve notices are asking thresholds. Multiple lots in one schedule do not
+    // increase confidence in a completed-sale estimate.
+    const reserves = await pool.query(
+      `SELECT COUNT(*)::int AS lots, COUNT(DISTINCT transaction_date)::int AS dates,
+              MAX(transaction_date) AS latest
+       FROM land_transactions WHERE source = 'hsiidc_eauction_reserve' AND sector_type = $3
+         AND transaction_date BETWEEN CURRENT_DATE - make_interval(months => $4::int) AND CURRENT_DATE
+         AND ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography, $5)`,
+      [location.lng, location.lat, normalizedSector, COMPS_MONTHS, COMPS_RADIUS_M]
+    );
+    const auction = reserves.rows[0];
     const priced = comparables.rows
       .map((r) => ({
         price: Number(r.price_per_sq_yard_inr),
@@ -518,7 +516,11 @@ async function estimateLandValue(location, sector = 'industrial', options = {}) 
       districtMatched: districtNames,
       sector: normalizedSector,
       circleRateSector: circleSectorUsed,
-      circleRatePerSqYardInr: circleRate,
+      circleRatePerSqYardInr: sectorProxyApplied ? null : circleRate,
+      proxyRatePerSqYardInr: sectorProxyApplied ? circleRate : null,
+      reserveLotCount: auction.lots,
+      reserveDateCount: auction.dates,
+      latestReserveDate: formatDateOnly(auction.latest),
       circleRateSampleCount: circleRatesCount,
       circleRateTehsil: circle.tehsil,
       circleRateEffectiveFrom: formatDateOnly(circle.effectiveFrom),
@@ -548,6 +550,7 @@ async function estimateLandValue(location, sector = 'industrial', options = {}) 
 
 module.exports = {
   estimateLandValue,
+  resolveDistrictForPoint,
   expandDistrictNames,
   median,
   trimIqr,

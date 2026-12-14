@@ -1,3 +1,4 @@
+const { resolveDistrictForPoint } = require('./land-value.service');
 const { getPool } = require('../db/pool');
 const { AppError } = require('../middleware/error.middleware');
 const { nearestStationAqi } = require('./aqi.service');
@@ -356,6 +357,9 @@ function buildScoreFeature(location, overallScore, scores) {
 async function scoreLocation(input) {
   const location = assertValidLocation(input || {});
   const pool = ensurePool();
+  if (!(await resolveDistrictForPoint(pool, location))) {
+    throw AppError.badRequest('Location is outside the supported Haryana districts');
+  }
   const [features, aqiStation, zoning] = await Promise.all([
     gatherLocationFeatures(pool, location),
     nearestStationAqi(location),

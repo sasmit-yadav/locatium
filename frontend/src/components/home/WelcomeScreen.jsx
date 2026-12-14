@@ -4,6 +4,7 @@ import { ArrowRight, Hexagon, Map, MapPin, MessageCircle, Search } from 'lucide-
 import { useDashboardStore } from '../../stores/useDashboardStore';
 import { useLangStore, useT } from '../../i18n';
 import { usePrefersReducedMotion } from '../../design-system/usePrefersReducedMotion';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 function Choice({ icon: Icon, title, blurb, onClick, primary = false, buttonRef }) {
   return (
@@ -46,17 +47,16 @@ export function WelcomeScreen() {
   const reduce = usePrefersReducedMotion();
   const [dontShow, setDontShow] = useState(false);
   const firstChoiceRef = useRef(null);
+  const dialogRef = useDialogFocus(open, firstChoiceRef);
 
   // Escape closes; focus moves into the dialog so keyboard and screen-reader users land on the choices.
   useEffect(() => {
     if (!open) return undefined;
-    const id = requestAnimationFrame(() => firstChoiceRef.current?.focus());
     const onKey = (e) => {
       if (e.key === 'Escape') setWelcomeOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => {
-      cancelAnimationFrame(id);
       window.removeEventListener('keydown', onKey);
     };
   }, [open, setWelcomeOpen]);
@@ -84,6 +84,8 @@ export function WelcomeScreen() {
           }}
         >
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="welcome-title"

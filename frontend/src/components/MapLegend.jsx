@@ -62,7 +62,7 @@ export function MapLegend({ visibility, identifyOpen = false, panelOpen = false 
 
   return (
     <div
-      className={`pointer-events-auto absolute bottom-ds-3 left-ds-3 z-ds-floating-panel w-[min(calc(100vw-1.5rem),280px)] transition-opacity duration-ds-base sm:bottom-ds-4 sm:left-ds-4 sm:w-[min(calc(100vw-2rem),300px)] ${
+      className={`pointer-events-auto absolute bottom-ds-3 left-ds-3 z-ds-floating-panel w-[min(calc(100%-9.5rem),280px)] transition-opacity duration-ds-base sm:bottom-ds-4 sm:left-ds-4 sm:w-[min(calc(100%-16rem),300px)] ${
         hiddenByOverlay ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       aria-label="Map legend"
@@ -71,7 +71,7 @@ export function MapLegend({ visibility, identifyOpen = false, panelOpen = false 
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
-          className="flex w-full items-center justify-between gap-ds-2 px-ds-3 py-ds-2.5 text-left transition hover:bg-ds-surface-sunken focus-visible:outline-none focus-visible:shadow-ds-focus sm:cursor-default sm:hover:bg-transparent"
+          className="flex w-full items-center justify-between gap-ds-2 px-ds-2 py-ds-2.5 sm:px-ds-3 text-left transition hover:bg-ds-surface-sunken focus-visible:outline-none focus-visible:shadow-ds-focus sm:cursor-default sm:hover:bg-transparent"
           aria-expanded={!collapsed}
         >
           <span>

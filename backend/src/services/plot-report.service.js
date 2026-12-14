@@ -29,6 +29,11 @@ const LABELS = {
     costFor: (a) => `For ${a} sq yd`,
     lines: { land: 'Land', stampDuty: 'Stamp duty', registration: 'Registration fee', legal: 'Lawyer / paperwork', brokerage: 'Broker fee' },
     total: 'Total',
+    price: (p) => `Price used: ${p} per sq yd`,
+    feeProfile: (buyer, area) => `Fee estimate: ${{ man: 'male buyer', woman: 'female buyer', joint: 'joint buyers' }[buyer]}, ${area === 'rural' ? 'rural' : 'urban'}`,
+    noFloor: 'No verified circle rate for this calculation. Actual stamp duty and registration fees may be higher.',
+    finance: (share, rate) => `Loan share ${share}%, annual interest ${rate}%`,
+    noLoan: 'Loan excluded from this calculation.',
     emi: (e, y) => `Loan EMI about ${e} per month for ${y} years`,
     checklist: 'Before you pay anything — check these',
     none: 'Nothing notable found.',
@@ -50,6 +55,11 @@ const LABELS = {
     costFor: (a) => `${a} वर्ग गज़ के लिए`,
     lines: { land: 'ज़मीन', stampDuty: 'स्टांप ड्यूटी', registration: 'रजिस्ट्री फीस', legal: 'वकील / कागज़ी काम', brokerage: 'ब्रोकर फीस' },
     total: 'कुल',
+    price: (p) => `गणना में ली गई कीमत: ${p} प्रति वर्ग गज़`,
+    feeProfile: (buyer, area) => `फीस का अनुमान: ${{ man: 'पुरुष खरीदार', woman: 'महिला खरीदार', joint: 'संयुक्त खरीदार' }[buyer]}, ${area === 'rural' ? 'ग्रामीण' : 'शहरी'} क्षेत्र`,
+    noFloor: 'सत्यापित सर्कल रेट उपलब्ध नहीं है। असल स्टांप ड्यूटी और रजिस्ट्री फीस ज़्यादा हो सकती है।',
+    finance: (share, rate) => `लोन ${share}%, सालाना ब्याज ${rate}%`,
+    noLoan: 'इस गणना में लोन शामिल नहीं है।',
     emi: (e, y) => `लोन की EMI लगभग ${e} प्रति माह, ${y} साल के लिए`,
     checklist: 'कोई भी पैसा देने से पहले — ये जाँचें',
     none: 'कोई खास बात नहीं मिली।',
@@ -141,6 +151,9 @@ function renderPlotReport(summary, { cost = null, place = null } = {}) {
 
   if (cost) {
     heading(`${lab.cost} — ${lab.costFor(Math.round(cost.areaSqYd).toLocaleString('en-IN'))}`);
+    doc.font('r').fontSize(9.5).fillColor(COLORS.muted).text(lab.price(inr(cost.pricePerSqYd)), left + 14, doc.y, { width: W - 14 });
+    doc.text(lab.feeProfile(cost.buyer, cost.areaType), left + 14, doc.y, { width: W - 14 });
+    if (!cost.circleRatePerSqYd) doc.text(lab.noFloor, left + 14, doc.y, { width: W - 14 });
     for (const line of cost.lines) {
       ensure(18);
       const y = doc.y;
@@ -154,7 +167,10 @@ function renderPlotReport(summary, { cost = null, place = null } = {}) {
     doc.font('b').fontSize(11.5).fillColor(COLORS.ink).text(lab.total, left + 14, y, { width: W / 2 });
     doc.text(inr(cost.total), left + W / 2, y, { width: W / 2 - 4, align: 'right' });
     if (cost.loan) {
-      doc.moveDown(0.3).font('r').fontSize(9.5).fillColor(COLORS.muted).text(lab.emi(inr(cost.loan.emi), cost.loan.tenureYears), left + 14, doc.y, { width: W - 14 });
+      doc.moveDown(0.3).font('r').fontSize(9.5).fillColor(COLORS.muted).text(lab.finance(Math.round(cost.loan.sharePct * 100), cost.loan.interestPct), left + 14, doc.y, { width: W - 14 });
+      doc.text(lab.emi(inr(cost.loan.emi), cost.loan.tenureYears), left + 14, doc.y, { width: W - 14 });
+    } else {
+      doc.moveDown(0.3).font('r').fontSize(9.5).fillColor(COLORS.muted).text(lab.noLoan, left + 14, doc.y, { width: W - 14 });
     }
   }
 

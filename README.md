@@ -6,7 +6,7 @@ Haryana geospatial investment intelligence — official HARSAC layers, PostGIS a
 
 **Public site:** `https://locatium-eta.vercel.app`. Free 24/7 hosting (Vercel + Render + Neon, compact ~438 MB database) is described in [`DEPLOYMENT.md`](./DEPLOYMENT.md#free-hosting-no-vm-neon--render--vercel).
 
-**Docs index:** [`docs/README.md`](./docs/README.md)
+[Buyer experience, verification results and data acquisition plan](./docs/PRODUCT-UX-AND-DATA-AUDIT.md)
 
 ---
 
@@ -103,9 +103,8 @@ service tests on every push. Manual QA scripts (fuzz, IDOR, load, parity) live i
 | Public transparency + embed zone card `/embed/:zoneId` | Done |
 | **Ask LOCATIUM** — bilingual, voice in, grounded, Confirm executes mutations | Done |
 | Admin console — health, users, analytics, audit, **model health** (ML uptime, scoring fallback rate, LLM health, data freshness) | Done |
-| Kubernetes, Terraform, Grafana, trained price models (CatBoost), Jamabandi scrape, Bhashini TTS, department workspaces | **Not built** — see [`FORWARD_roadmap.md`](./FORWARD_roadmap.md) |
+| Kubernetes, Terraform, Grafana, trained price models (CatBoost), Jamabandi scrape, Bhashini TTS, department workspaces | **Not built** — see the product audit above |
 
-Scoring, investor, and copilot detail: [`docs/PROJECT-STATUS.md`](./docs/PROJECT-STATUS.md) · [`docs/ASSISTANT-UPGRADE.md`](./docs/ASSISTANT-UPGRADE.md).
 
 ---
 

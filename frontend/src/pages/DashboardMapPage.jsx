@@ -273,7 +273,9 @@ export function DashboardMapPage() {
     <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-ds-surface-base font-ui text-ds-text-primary">
       <TopNavigation onSearchSelect={handleSearchSelect} />
       <div className="relative flex min-h-0 flex-1">
-        <LeftNavigationRail />
+        <div className={rightCollapsed ? 'contents' : 'contents max-xl:invisible'}>
+          <LeftNavigationRail />
+        </div>
         <LeftSidebar />
 
         <main className="relative min-w-0 flex-1 overflow-hidden bg-ds-surface-sunken">
@@ -293,6 +295,7 @@ export function DashboardMapPage() {
             />
           </MapErrorBoundary>
 
+          <div className={rightCollapsed ? 'contents' : 'contents max-xl:invisible'}>
           <TileStatusOverlay
             loading={tileStatus.loading}
             error={tileStatus.error}
@@ -318,6 +321,7 @@ export function DashboardMapPage() {
               />
             </div>
             <MapToolbar />
+          </div>
           </div>
 
           <IdentifyPanel

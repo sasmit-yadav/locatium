@@ -3,6 +3,7 @@
 **/*.md
 !DEPLOYMENT.md
 !/README.md
+!docs/PRODUCT-UX-AND-DATA-AUDIT.md
 
 # Dependencies
 node_modules/

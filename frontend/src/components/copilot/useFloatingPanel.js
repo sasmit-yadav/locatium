@@ -179,6 +179,7 @@ export function useFloatingPanel({ open, deps = [] }) {
 
   return {
     compact,
+    viewportWidth: viewport.w,
     dragging,
     undocked: Boolean(free),
     style: compact ? null : { left: x, top: y, width: w, height: h },

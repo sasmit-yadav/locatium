@@ -143,7 +143,7 @@ export function MapToolbar() {
         />
       </MapControlCluster>
 
-      <MapControlCluster position="bottom-right" orientation="vertical" className="pointer-events-auto mb-ds-2">
+      <MapControlCluster position="bottom-right" orientation="vertical" className="pointer-events-auto mb-ds-5">
         <IconButton icon={Plus} tooltip="Zoom in" onClick={() => map?.zoomIn()} />
         <IconButton icon={Minus} tooltip="Zoom out" onClick={() => map?.zoomOut()} />
         <IconButton icon={Compass} tooltip="Reset north" onClick={() => map?.resetNorthPitch()} />

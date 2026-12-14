@@ -137,12 +137,22 @@ if (!DB) {
   });
 
   test('alerts are forced to the account email', async () => {
-    const r = await call('POST', '/api/portal/search-alerts', {
-      token: session.accessToken,
-      body: { email: 'stranger@example.com', minScoreDelta: 5 },
-    });
-    assert.equal(r.status < 300, true, JSON.stringify(r.json));
-    assert.equal(r.json.email, email);
+    const original = process.env.INVESTOR_ALERTS_ENABLED;
+    const input = { token: session.accessToken, body: { email: 'stranger@example.com', minScoreDelta: 5 } };
+    try {
+      process.env.INVESTOR_ALERTS_ENABLED = 'false';
+      const paused = await call('POST', '/api/portal/search-alerts', input);
+      assert.equal(paused.status, 503);
+      const list = await call('GET', '/api/portal/search-alerts', { token: session.accessToken });
+      assert.equal(list.json.monitoringEnabled, false);
+      process.env.INVESTOR_ALERTS_ENABLED = 'true';
+      const r = await call('POST', '/api/portal/search-alerts', input);
+      assert.equal(r.status < 300, true, JSON.stringify(r.json));
+      assert.equal(r.json.email, email);
+    } finally {
+      if (original == null) delete process.env.INVESTOR_ALERTS_ENABLED;
+      else process.env.INVESTOR_ALERTS_ENABLED = original;
+    }
   });
 
   test('email-report daily quota stops at the limit', async () => {

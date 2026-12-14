@@ -69,17 +69,18 @@ export function CostCalculator({ initialPrice, circleRate, onInputsChange }) {
   const debounced = useDebounced(inputs, 300);
   const ready = debounced.area > 0 && debounced.pricePerSqYd > 0;
 
-  const { data, isError } = useQuery({
+  const { data, isError, isPlaceholderData } = useQuery({
     queryKey: ['acquisition-cost', debounced],
     queryFn: () => calculateAcquisitionCost(debounced),
     enabled: ready,
     placeholderData: keepPreviousData,
+
     staleTime: 60_000,
   });
 
   useEffect(() => {
-    onInputsChange?.({ areaSqYd: data && ready ? data.areaSqYd : null, buyer, areaType });
-  }, [data, ready, buyer, areaType, onInputsChange]);
+    onInputsChange?.(inputs.area > 0 && inputs.pricePerSqYd > 0 ? inputs : null);
+  }, [inputs, onInputsChange]);
 
   return (
     <section className="rounded-xl border border-ds-border-subtle bg-ds-surface-raised p-4">
@@ -148,12 +149,17 @@ export function CostCalculator({ initialPrice, circleRate, onInputsChange }) {
 
       {!ready ? (
         <p className="mt-3 rounded-lg bg-ds-surface-sunken px-3 py-2 text-xs text-ds-text-secondary">{t('cost.enter')}</p>
-      ) : isError ? null : data ? (
+      ) : isError ? (
+        <p role="alert" className="mt-3 text-sm text-ds-danger">{t('cost.error')}</p>
+      ) : data ? (
         <div className="mt-3 rounded-lg bg-ds-surface-sunken p-3">
+          {!data.circleRatePerSqYd ? (
+            <p className="mb-2 rounded-md bg-ds-warning-subtle px-2 py-1.5 text-[11px] leading-5 text-ds-warning">{t('cost.noFloor')}</p>
+          ) : null}
           {data.belowCircleRate ? (
             <p className="mb-2 rounded-md bg-ds-warning-subtle px-2 py-1.5 text-[11px] leading-5 text-ds-warning">{t('cost.belowCircle')}</p>
           ) : null}
-          <dl className="space-y-1.5 text-sm">
+          <dl aria-busy={isPlaceholderData || debounced !== inputs} className="space-y-1.5 text-sm">
             {data.lines.map((line) => (
               <div key={line.key} className="flex items-baseline justify-between gap-3">
                 <dt className="text-ds-text-secondary">
@@ -190,7 +196,7 @@ export function CostCalculator({ initialPrice, circleRate, onInputsChange }) {
               ))}
             </div>
           ) : null}
-          {withLoan && data.loan ? (
+          {withLoan && data.loan && !isPlaceholderData && debounced === inputs ? (
             <div className="mt-2 grid grid-cols-2 gap-2 text-center">
               <div className="rounded-lg bg-ds-surface-raised p-2">
                 <div className="text-base font-black tabular-nums text-ds-accent">{formatInr(data.loan.emi)}</div>

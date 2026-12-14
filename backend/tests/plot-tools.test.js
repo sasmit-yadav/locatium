@@ -4,6 +4,46 @@ const { calculateAcquisitionCost, registrationFee, emi, toSqYd } = require('../s
 const { parseQuery } = require('../src/services/place-search.service');
 const { buildPlotSummary, scoreWord } = require('../src/services/plot-summary.service');
 const { renderPlotReport } = require('../src/services/plot-report.service');
+const { normalizePlotStatus, summarizeZoneInventory } = require('../src/services/plot-inventory.service');
+const { plotReportCost } = require('../src/controllers/analysis.controller');
+
+test('PDF cost uses the buyer scenario even when reference pricing is absent', () => {
+  const summary = { land: {} };
+  const query = { lat: '28.44', lng: '77.05', area: '900', unit: 'sqft',
+    pricePerSqYd: '2500', buyer: 'woman', areaType: 'urban', withLoan: 'false' };
+  const expected = calculateAcquisitionCost({ ...query, withLoan: false });
+  const report = plotReportCost(query, summary);
+  assert.equal(report.areaSqYd, 100);
+  assert.equal(report.total, expected.total);
+  assert.equal(report.loan, expected.loan);
+  const financed = { ...query, withLoan: 'true', loanSharePct: '0.6', interestPct: '8', tenureYears: '10' };
+  assert.deepEqual(plotReportCost(financed, summary).loan,
+    calculateAcquisitionCost({ ...financed, withLoan: true }).loan);
+});
+
+test('availability requires an explicit listing and a match inside the zone', () => {
+  for (const status of ['unavailable', 'not for sale', 'open space', null]) {
+    assert.equal(normalizePlotStatus(status, 'karnal_land_bank'), 'unknown');
+  }
+  assert.equal(normalizePlotStatus(' Available for allotment ', 'karnal_land_bank'), 'available');
+  const nearby = { matchMode: 'nearby', status: 'available' };
+  assert.equal(summarizeZoneInventory([nearby]).aggregateStatus, 'boundary_only');
+  const summary = summarizeZoneInventory([nearby, { ...nearby, matchMode: 'intersect' }]);
+  assert.equal(summary.available, 1);
+  assert.equal(summary.inZone, 1);
+});
+
+test('a sector proxy and auction reserves do not establish an official rate or a sale', () => {
+  const landValue = { circleRatePerSqYardInr: 5000, sectorProxyApplied: true, reserveLotCount: 3 };
+  for (const lang of ['en', 'hi']) {
+    const { land } = buildPlotSummary({ landValue }, { lang });
+    assert.equal(land.circleRatePerSqYd, null);
+    assert.equal(land.source, null);
+    assert.equal(land.salesUsed, 0);
+    assert.equal(land.estimatePerSqYd, null);
+    assert.ok(land.lines.some((line) => line.includes('3')));
+  }
+});
 
 test('stamp duty follows buyer and urban/rural, on the higher of deal and circle value', () => {
   const base = { area: 100, pricePerSqYd: 10_000 };
