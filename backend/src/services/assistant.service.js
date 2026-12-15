@@ -663,7 +663,8 @@ function turnEnvelope({ q, context, refs, rewriteInfo, rendered, groundingMs, st
     // Read-only, safe to run on click.
     mapActions: quiet ? [] : (proposed?.actions?.length ? proposed.actions : buildMapActions(context)).slice(0, 2),
     // Mutating — the UI must ask before firing these; offered only when they fit the moment.
-    actionProposals: quiet || route === 'score' ? [] : (proposed?.proposals || []).slice(0, 1),
+    // Offer a Confirm step only when the user asked for something to be done.
+    actionProposals: quiet || route !== 'pipeline' ? [] : (proposed?.proposals || []).slice(0, 1),
     // A chip that repeats what the user just asked is noise.
     followUps: (stepChips ?? (quiet ? [] : buildFollowUps(context)))
       .filter((c) => normChip(c) !== normChip(q))

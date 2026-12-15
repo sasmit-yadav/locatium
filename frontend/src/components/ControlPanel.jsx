@@ -123,11 +123,6 @@ function LayersSection({ visibility, currentZoom = 0, onZoomToLayer, onToggle, o
               />
               <span className="flex-1 text-sm font-medium leading-snug text-ds-text-primary">
                 {layer.label}
-                {minZoom > 0 ? (
-                  <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider text-ds-text-tertiary">
-                    z{minZoom}+
-                  </span>
-                ) : null}
               </span>
             </label>
             {hiddenByZoom ? (

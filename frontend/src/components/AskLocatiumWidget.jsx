@@ -65,27 +65,6 @@ const STARTER_CHIPS = [
   'gurgaon me best warehouse under 5 cr',
 ];
 
-function MethodChip({ method }) {
-  const t = useT();
-  // Conversational turns (greetings, questions back to the user) need no provenance badge.
-  if (!method || method === 'conversation' || method === 'clarify') return null;
-  const key = method === 'llm_regenerated' ? 'llm' : method;
-  const map = {
-    llm: 'AI copilot · grounded',
-    llm_cached: 'AI copilot · cached',
-    rule_based: 'Live data copilot',
-    rule_based_fallback: 'Data fallback',
-    rule_based_guardrail: 'Verified data only',
-    clarify: 'Need a detail',
-    error: 'Error',
-  };
-  return (
-    <span className="rounded bg-white/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-ds-text-tertiary">
-      {t('copilot.method.' + (Object.hasOwn(map, key) ? key : 'error'))}
-    </span>
-  );
-}
-
 function ScoreCard({ scored }) {
   const t = useT();
   if (!scored?.overallScore && scored?.overallScore !== 0) return null;
@@ -428,7 +407,7 @@ export function AskLocatiumWidget() {
       try {
         const blob = await rec.stop();
         const result = await transcribeAudio(blob, {
-          language: langPref === 'auto' ? siteLang : langPref,
+          language: langPref === 'auto' ? undefined : langPref,
         });
         const text = String(result.text || '').trim();
         if (!text) {
@@ -564,7 +543,7 @@ export function AskLocatiumWidget() {
           district: session?.state?.district,
           history,
           session,
-          language: langPref === 'auto' ? siteLang : langPref,
+          language: langPref === 'auto' ? undefined : langPref,
         },
         {
           signal: abortRef.current.signal,
@@ -728,9 +707,6 @@ export function AskLocatiumWidget() {
               <div className="flex items-center gap-2">
                 <Sparkles size={16} className="text-ds-accent" />
                 <div className="whitespace-nowrap text-sm font-semibold text-ds-text-primary">{t('copilot.launcher')}</div>
-                {panel.compact || (panel.style && panel.style.width < 400) ? null : (
-                  <span className="rounded-full bg-ds-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ds-accent">{t('detail.Copilot')}</span>
-                )}
               </div>
               <div className="mt-1 flex items-center gap-1 text-[11px] text-ds-text-tertiary">
                 <MapPin size={11} />
@@ -744,11 +720,11 @@ export function AskLocatiumWidget() {
                   const next = langPref === 'auto' ? 'en' : langPref === 'en' ? 'hi' : 'auto';
                   setLangPref(next);
                 }}
-                className="flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-[10px] font-semibold uppercase text-ds-text-tertiary hover:bg-ds-surface-sunken hover:text-ds-text-primary"
+                className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[10px] font-semibold uppercase text-ds-text-tertiary hover:bg-ds-surface-sunken hover:text-ds-text-primary"
                 title="Answer language — Auto matches how you write"
               >
                 <Languages size={14} />
-                {langPref === 'auto' ? t('ui.SiteLanguage') : langPref === 'hi' ? 'हिंदी' : 'English'}
+                {langPref === 'auto' ? (siteLang === 'hi' ? 'ऑटो' : 'Auto') : langPref === 'hi' ? 'हिंदी' : 'English'}
               </button>
               {canSpeak ? (
                 <button
@@ -809,11 +785,6 @@ export function AskLocatiumWidget() {
                       : 'bg-ds-surface-sunken text-ds-text-primary'
                   }`}
                 >
-                  {m.role === 'assistant' && m.method ? (
-                    <div className="mb-1.5">
-                      <MethodChip method={m.method} />
-                    </div>
-                  ) : null}
                   <p className="whitespace-pre-wrap">
                     <InlineMarkdown text={m.greeting ? GREETING[siteLang] || GREETING.en : m.text} />
                     {m.streaming ? (
@@ -834,8 +805,11 @@ export function AskLocatiumWidget() {
                       <ScoreCard scored={m.scoredLocation} />
                     </details>
                   ) : null}
-                  {m.role === 'assistant' ? (
-                    <OppList opportunities={m.opportunities} onFly={runAction} />
+                  {m.role === 'assistant' && m.opportunities?.length ? (
+                    <details className="mt-2 text-xs">
+                      <summary className="cursor-pointer font-semibold text-ds-accent">{t('copilot.evidence')}</summary>
+                      <OppList opportunities={m.opportunities} onFly={runAction} />
+                    </details>
                   ) : null}
                   {m.terms?.length ? (
                     <div className="mt-2 space-y-1.5">

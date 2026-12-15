@@ -1,6 +1,6 @@
 /** Public interface translations. Source names and record identifiers retain their original spelling. */
 const en = {
-"copilot.evidence": "View the supporting scores and price evidence",
+"copilot.evidence": "See details",
 "detail.GeneratingLocationIntelligenceBrief": "Generating location intelligence brief…",
 "detail.AiNarrative": "AI narrative",
 "detail.RuleBased": "Rule-based",
@@ -107,7 +107,7 @@ const en = {
 "settings.Bookmarked": "Bookmarked",
 "settings.SavedViews": "Saved views",
 "settings.DataTransparency": "Data transparency",
-"settings.CoverageStatsUnavailableUntilPostgisIsReady": "Coverage stats unavailable until PostGIS is ready.",
+"settings.CoverageStatsUnavailableUntilPostgisIsReady": "Coverage stats are not available right now.",
 "settings.ReportsAndAlerts": "Reports and alerts",
 "settings.NoReportsOrAlertsYetGenerateAPdfOrSaveASearchToSeeActivityHere": "No reports or alerts yet. Generate a PDF or save a search to see activity here.",
 "settings.SwitchToLightBasemap": "Switch to light basemap",
@@ -406,7 +406,7 @@ const en = {
   'copilot.downloadPdf': 'Download PDF',
   'copilot.confirm': 'Confirm',
   'copilot.pin': 'Place',
-  'copilot.noPin': 'Map center (no pin yet)',
+  'copilot.noPin': 'No place selected yet',
 
   // Investor guided flow
   'inv.title': 'Find land to invest',
@@ -553,7 +553,7 @@ const en = {
 };
 
 const hi = {
-"copilot.evidence": "स्कोर और कीमत के प्रमाण देखें",
+"copilot.evidence": "विवरण देखें",
 "detail.GeneratingLocationIntelligenceBrief": "जगह की जानकारी तैयार हो रही है।",
 "detail.AiNarrative": "AI से तैयार विवरण",
 "detail.RuleBased": "नियमों से तैयार आकलन",
@@ -948,7 +948,7 @@ const hi = {
   'copilot.downloadPdf': 'PDF डाउनलोड करें',
   'copilot.confirm': 'पक्का करें',
   'copilot.pin': 'जगह',
-  'copilot.noPin': 'नक्शे का बीच (अभी कोई पिन नहीं)',
+  'copilot.noPin': 'अभी कोई जगह नहीं चुनी',
 
   'inv.title': 'निवेश के लिए ज़मीन खोजें',
   'inv.intro': '3 आसान सवालों के जवाब दें। हम आधिकारिक दरों के साथ हरियाणा के इलाके चुनकर नक्शे पर दिखाएँगे।',

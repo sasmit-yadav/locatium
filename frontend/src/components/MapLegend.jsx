@@ -98,9 +98,6 @@ export function MapLegend({ visibility, identifyOpen = false, panelOpen = false 
                       <LegendSwatch color={item.color} shape={item.shape} />
                       <span className="text-ds-small leading-snug text-ds-text-secondary">
                         {item.label}
-                        {item.minzoom > 0 ? (
-                          <span className="text-ds-text-tertiary"> · z{item.minzoom}+</span>
-                        ) : null}
                       </span>
                     </li>
                   ))}

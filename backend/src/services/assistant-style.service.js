@@ -189,6 +189,8 @@ class ReplyFilter {
     }
 
     clean = fixNameTypos(clean, this.zoneNames);
+    // One currency style everywhere: the context says "Rs", people read "₹".
+    clean = clean.replace(/\bRs\.?\s?(?=\d)/g, '₹');
     const check = verifyGrounding(clean, this.contextText);
     const failed = check.violations.filter((v) => v.type !== 'empty');
     if (failed.length) {
