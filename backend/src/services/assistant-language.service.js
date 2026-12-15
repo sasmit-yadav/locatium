@@ -81,6 +81,15 @@ const HINGLISH_MARKERS = [
   'mahanga', 'chahiye', 'chaiye', 'karna', 'karne', 'lena', 'lene', 'mein', 'hai', 'hain',
   'nahi', 'nahin', 'kar', 'ke liye', 'ka', 'ki', 'ko', 'se', 'aur', 'ya', 'bhi', 'sab',
   'thoda', 'zyada', 'jyada', 'kam', 'bada', 'chota', 'wala', 'wali', 'karod', 'rupay', 'rupaye',
+  // Pronouns, verbs and particles that real users type ("jaha maine pin lagayi hai uska risk").
+  // Words that are also common English ("me", "to", "is", "so") are deliberately left out.
+  'jaha', 'jahan', 'maine', 'mujhe', 'mera', 'meri', 'mere', 'humne', 'hamara', 'hamari',
+  'uska', 'uski', 'uske', 'iska', 'iski', 'iske', 'yeh', 'woh', 'voh', 'wahi', 'yahi',
+  'lagayi', 'lagaya', 'lagai', 'dikha', 'dikhado', 'bata', 'batado', 'bataiye', 'dijiye',
+  'karo', 'kariye', 'kaise', 'kyun', 'kyu', 'kab', 'abhi', 'kuch', 'sirf', 'liye', 'tak',
+  'hoga', 'hogi', 'raha', 'rahi', 'sakta', 'sakte', 'chahta', 'chahte', 'dekho', 'dekhna',
+  'achha', 'theek', 'thik', 'bhai', 'yaar', 'haan', 'nahi', 'matlab', 'samjhao', 'samjha',
+  'pehla', 'doosra', 'dusra', 'teesra', 'mehenga', 'mehnga', 'saste', 'sasti', 'zameen',
 ];
 
 const DEVANAGARI_DIGITS = { '०': '0', '१': '1', '२': '2', '३': '3', '४': '4', '५': '5', '६': '6', '७': '7', '८': '8', '९': '9' };

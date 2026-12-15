@@ -108,6 +108,12 @@ export const useDashboardStore = create((set) => ({
   setAnalysisOverlay: (analysisOverlay) => set({ analysisOverlay }),
   setSelectedLocation: (selectedLocation) => set({ selectedLocation, selectionIsExplicit: true }),
   setSelectedFeature: (selectedFeature) => set({ selectedFeature }),
+  /**
+   * Move the camera only. Unlike flyTo, this leaves the user's pin and selection alone — the
+   * copilot uses it to show a site without hijacking "my pin" for the next question.
+   * Pass `bounds: [[west, south], [east, north]]` to frame several places.
+   */
+  panTo: ({ lng, lat, zoom, bounds }) => set({ goToRequest: { t: Date.now(), lng, lat, zoom, bounds: bounds || null } }),
   flyTo: ({ lng, lat, zoom = 12, name, type, feature, district, tehsil }) =>
     set({
       goToRequest: { t: Date.now(), lng, lat, zoom },

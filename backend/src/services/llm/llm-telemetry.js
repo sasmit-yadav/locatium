@@ -28,6 +28,8 @@ const state = {
   byModel: Object.create(null),
   lastError: null,
   guardrail: { sentencesDropped: 0, regenerated: 0, deterministic: 0, languageMismatch: 0, last: [] },
+  tools: { calls: 0, failed: 0, byName: Object.create(null), ms: [], last: [] },
+  agent: { turns: 0, rounds: [], forcedFinal: 0, quotaFallbacks: 0 },
 };
 
 function pushSample(arr, value) {
@@ -119,6 +121,35 @@ function recordGuardrail({ action, reason, violations = [], language } = {}) {
   if (g.last.length > 20) g.last.shift();
 }
 
+/**
+ * Record one agent tool call. Arguments are summarised (keys only, plus short scalar values) so
+ * the in-memory log never holds anything bulky.
+ */
+function recordTool({ name, args = {}, ms, ok, error = null } = {}) {
+  const t = state.tools;
+  t.calls += 1;
+  if (!ok) t.failed += 1;
+  const row = t.byName[name] || (t.byName[name] = { calls: 0, failed: 0 });
+  row.calls += 1;
+  if (!ok) row.failed += 1;
+  pushSample(t.ms, ms);
+  const brief = {};
+  for (const [k, v] of Object.entries(args || {}).slice(0, 8)) {
+    brief[k] = typeof v === 'object' ? (Array.isArray(v) ? `[${v.length}]` : '{…}') : String(v).slice(0, 40);
+  }
+  t.last.push({ at: new Date().toISOString(), name, args: brief, ms: Math.round(ms || 0), ok: Boolean(ok), error: error ? String(error).slice(0, 120) : null });
+  if (t.last.length > 30) t.last.shift();
+}
+
+/** Record one agent turn: how many model rounds it took and whether the final answer was forced. */
+function recordAgentTurn({ rounds = 0, forcedFinal = false, quotaFallback = false } = {}) {
+  const a = state.agent;
+  a.turns += 1;
+  pushSample(a.rounds, rounds);
+  if (forcedFinal) a.forcedFinal += 1;
+  if (quotaFallback) a.quotaFallbacks += 1;
+}
+
 function snapshot() {
   const totalCacheLookups = state.cacheHits + state.cacheMisses;
   const completion = summarize(state.completionTokens ? state.totalMs : []);
@@ -161,6 +192,19 @@ function snapshot() {
     byModel: { ...state.byModel },
     lastError: state.lastError,
     guardrail: { ...state.guardrail, last: [...state.guardrail.last] },
+    tools: {
+      calls: state.tools.calls,
+      failed: state.tools.failed,
+      byName: JSON.parse(JSON.stringify(state.tools.byName)),
+      latencyMs: summarize(state.tools.ms),
+      last: [...state.tools.last],
+    },
+    agent: {
+      turns: state.agent.turns,
+      rounds: summarize(state.agent.rounds),
+      forcedFinal: state.agent.forcedFinal,
+      quotaFallbacks: state.agent.quotaFallbacks,
+    },
   };
 }
 
@@ -183,7 +227,9 @@ function reset() {
   state.byModel = Object.create(null);
   state.lastError = null;
   state.guardrail = { sentencesDropped: 0, regenerated: 0, deterministic: 0, languageMismatch: 0, last: [] };
+  state.tools = { calls: 0, failed: 0, byName: Object.create(null), ms: [], last: [] };
+  state.agent = { turns: 0, rounds: [], forcedFinal: 0, quotaFallbacks: 0 };
   state.startedAt = new Date().toISOString();
 }
 
-module.exports = { recordTurn, recordGuardrail, snapshot, reset };
+module.exports = { recordTurn, recordGuardrail, recordTool, recordAgentTurn, snapshot, reset };

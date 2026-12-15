@@ -350,6 +350,9 @@ async function runStream(input) {
 }
 
 test('guardrail: a fake figure in the first sentence → one clean regenerated reply, never two', async () => {
+  // These three tests cover the rule-based pipeline's own guardrail, which stays behind
+  // ASSISTANT_AGENT_ENABLED=false; the agent's guardrail is covered in assistant-agent.test.js.
+  process.env.ASSISTANT_AGENT_ENABLED = 'false';
   llmAdapter.isEnabled = () => true;
   let completeCalls = 0;
   llmAdapter.streamChat = () => streamOf('HSIIDC Kundli Zone is going for ₹99,999 per sq yd. It is a strong pick. Shall I show it?')();
@@ -370,10 +373,12 @@ test('guardrail: a fake figure in the first sentence → one clean regenerated r
     assert.equal(finals[0].payload.method, 'llm_regenerated');
   } finally {
     llmAdapter.isEnabled = () => false;
+    delete process.env.ASSISTANT_AGENT_ENABLED;
   }
 });
 
 test('guardrail: a fake figure later in the reply drops only that sentence', async () => {
+  process.env.ASSISTANT_AGENT_ENABLED = 'false';
   llmAdapter.isEnabled = () => true;
   llmAdapter.streamChat = () => streamOf('HSIIDC Kundli Zone looks like the best match. Its rate is about ₹15,000 per sq yd. Prices there will hit ₹55,555 soon. Shall I show it on the map?')();
   llmAdapter.complete = async () => { throw new Error('should not regenerate'); };
@@ -389,10 +394,12 @@ test('guardrail: a fake figure later in the reply drops only that sentence', asy
     assert.equal(final.method, 'llm');
   } finally {
     llmAdapter.isEnabled = () => false;
+    delete process.env.ASSISTANT_AGENT_ENABLED;
   }
 });
 
 test('guardrail: wrong language or a second failure falls back to the deterministic reply, still once', async () => {
+  process.env.ASSISTANT_AGENT_ENABLED = 'false';
   llmAdapter.isEnabled = () => true;
   llmAdapter.streamChat = () => streamOf('This is the best area for your warehouse needs in the district. Shall I show it?')();
   llmAdapter.complete = async () => ({ text: 'Still English text that should have been Hindi for this user.' });
@@ -407,6 +414,7 @@ test('guardrail: wrong language or a second failure falls back to the determinis
     assertLanguage(final.answer.replace(/^\d\..*$/gm, ''), 'hi', 'fallback');
   } finally {
     llmAdapter.isEnabled = () => false;
+    delete process.env.ASSISTANT_AGENT_ENABLED;
   }
 });
 

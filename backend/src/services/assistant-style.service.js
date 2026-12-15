@@ -26,7 +26,8 @@ const MAX_PROSE_NUMBERS = 3;
 const LABEL_WORDS = [
   'executive summary', 'summary', 'verdict', 'breakdown', 'why it matters', 'watch-out', 'watch out',
   'connectivity', 'recommendation', 'conclusion', 'overview', 'key strengths', 'key risks', 'land',
-  'note', 'bottom line', 'tl;dr', 'निष्कर्ष', 'सारांश', 'फ़ैसला', 'फैसला',
+  'note', 'bottom line', 'tl;dr', 'next step', 'next steps', 'missing', 'risks', 'risk', 'tip', 'pro tip',
+  'निष्कर्ष', 'सारांश', 'फ़ैसला', 'फैसला', 'अगला कदम',
 ];
 const LABEL_PREFIX_RE = new RegExp(
   `^\\s*(?:\\*\\*|__)?\\s*(?:${LABEL_WORDS.map((w) => w.replace(/[.*+?^${}()|[\]\\;-]/g, '\\$&')).join('|')})\\s*(?:\\*\\*|__)?\\s*[:：]\\s*(?:\\*\\*|__)?\\s*`,
@@ -57,12 +58,25 @@ function scriptRatio(text) {
   return { dev, lat, total: dev + lat, devRatio: dev + lat ? dev / (dev + lat) : 0 };
 }
 
-/** Does this sentence read as the language we promised the user? */
-function languageMatches(text, lang) {
+/** Hindi function words that turn up in nearly every Hinglish sentence and almost never in English. */
+const HINGLISH_GLUE = new Set(['hai', 'hain', 'ka', 'ki', 'ke', 'ko', 'mein', 'se', 'nahi', 'nahin', 'aur', 'bhi', 'kar', 'karo', 'karein', 'ho', 'hoga', 'hogi', 'tha', 'thi', 'raha', 'rahi', 'wala', 'wali', 'liye', 'yeh', 'ye', 'woh', 'wo', 'aap', 'aapka', 'aapke', 'apna', 'apne', 'kya', 'toh', 'sirf', 'lekin', 'par', 'yahan', 'wahan', 'jagah', 'zameen', 'lagbhag', 'kareeb', 'chahiye', 'sakte', 'sakta', 'batao', 'dekho']);
+
+/**
+ * Does this sentence read as the language we promised the user?
+ * `strictHinglish`: a Hinglish reply must actually be Hinglish (the agent sets it; the legacy
+ * path accepts any Roman-script reply for Hinglish).
+ */
+function languageMatches(text, lang, { strictHinglish = false } = {}) {
   const { total, devRatio } = scriptRatio(text);
   if (total < 12) return true;
   if (lang === 'hi') return devRatio >= 0.5;
-  return devRatio <= 0.1;
+  if (devRatio > 0.1) return false;
+  if (lang === 'hinglish' && strictHinglish) {
+    const words = String(text).toLowerCase().match(/[a-z]+/g) || [];
+    if (words.length < 5) return true;
+    return words.some((w) => HINGLISH_GLUE.has(w));
+  }
+  return true;
 }
 
 /**
@@ -157,9 +171,25 @@ function capitalizeFirst(s) {
 }
 
 class ReplyFilter {
-  constructor({ contextText = '', lang = 'en', closing = null, onEvent = null, stripGreeting = false } = {}) {
+  constructor({
+    contextText = '',
+    lang = 'en',
+    closing = null,
+    onEvent = null,
+    stripGreeting = false,
+    zoneNames = null,
+    maxProse = MAX_PROSE,
+    maxList = MAX_LIST,
+    maxProseNumbers = MAX_PROSE_NUMBERS,
+    strictHinglish = false,
+  } = {}) {
+    this.strictHinglish = strictHinglish;
     this.stripGreeting = stripGreeting;
-    this.zoneNames = knownZoneNames(contextText);
+    // The agent passes the site names its tools returned; the legacy path parses RANKED ZONES.
+    this.zoneNames = Array.isArray(zoneNames) ? zoneNames : knownZoneNames(contextText);
+    this.maxProse = maxProse;
+    this.maxList = maxList;
+    this.maxProseNumbers = maxProseNumbers;
     this.contextText = contextText;
     this.lang = lang;
     this.closing = closing;
@@ -183,7 +213,7 @@ class ReplyFilter {
 
     if (!this.languageChecked && !list && scriptRatio(clean).total >= 12) {
       this.languageChecked = true;
-      if (!languageMatches(clean, this.lang)) {
+      if (!languageMatches(clean, this.lang, { strictHinglish: this.strictHinglish })) {
         if (!this.emitted.length) return { action: 'abort', reason: 'language' };
       }
     }
@@ -202,11 +232,11 @@ class ReplyFilter {
 
     const numbers = extractNumbers(clean).filter((n) => !(Number.isInteger(n.value) && n.value <= 12)).length;
     if (list) {
-      if (this.list >= MAX_LIST) return { action: 'drop', reason: 'length' };
+      if (this.list >= this.maxList) return { action: 'drop', reason: 'length' };
       this.list += 1;
     } else {
-      const overLength = this.prose >= MAX_PROSE;
-      const overNumbers = this.prose > 0 && this.proseNumbers + numbers > MAX_PROSE_NUMBERS;
+      const overLength = this.prose >= this.maxProse;
+      const overNumbers = this.prose > 0 && this.proseNumbers + numbers > this.maxProseNumbers;
       if (overLength || overNumbers) {
         if (/[?？]\s*$/.test(clean)) this.pendingQuestion = clean;
         return { action: 'drop', reason: 'length' };

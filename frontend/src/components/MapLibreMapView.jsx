@@ -190,7 +190,8 @@ export function MapLibreMapView({
       const c = map.getCenter();
       const z = map.getZoom();
       zoomRef.current = z;
-      cb({ lng: c.lng, lat: c.lat, zoom: z });
+      const b = map.getBounds();
+      cb({ lng: c.lng, lat: c.lat, zoom: z, bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] });
     };
 
     map.once('load', () => {
@@ -344,7 +345,11 @@ export function MapLibreMapView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || map._removed || !goToRequest) return;
-    const { lng, lat, zoom } = goToRequest;
+    const { lng, lat, zoom, bounds } = goToRequest;
+    if (Array.isArray(bounds) && bounds.length === 2) {
+      map.fitBounds(bounds, { padding: 80, maxZoom: 14, essential: true });
+      return;
+    }
     if (typeof lng !== 'number' || typeof lat !== 'number' || Number.isNaN(lng) || Number.isNaN(lat)) {
       return;
     }

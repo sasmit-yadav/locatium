@@ -31,6 +31,8 @@ const style = require('./assistant-style.service');
 const { affordableArea, renderAffordability } = require('./assistant-budget.service');
 const redisCache = require('./redis-cache.service');
 const { AppError } = require('../middleware/error.middleware');
+const agent = require('./assistant-agent.service');
+const { deriveAppState } = require('./assistant-appstate.service');
 
 const SYSTEM_PROMPT = `You are Ask LOCATIUM — a friendly, knowledgeable person at a land counter in Haryana, India, helping people (many buying land for the first time) find and check land. Chat like a helpful human would, but take every fact ONLY from the LIVE DATA block of this turn.
 
@@ -44,7 +46,7 @@ How to reply:
 - Go deeper (score breakdown, price band, distances, risks) only when the user asks — the app shows details in a card.
 - Be honest about uncertainty, like a person: "we don't have a firm recent price here; our rough estimate is ₹X".
 - Small talk: one warm line, then steer back to land. If they are casual ("bro", "yaar"), you can be relaxed too.
-- Follow-ups: "risks?" means the last shortlist; "too expensive" means cheaper options; "yes" / "do it" means the last proposed action.
+- Follow-ups: a question about "here" / the pin is about the pin; "#1" / "#2" means the last shortlist; "too expensive" means cheaper options; "yes" / "do it" means the last proposed action.
 
 Hard rules:
 - NEVER invent scores, ₹ figures, areas, distances, zone names or policy claims. Every number must appear in LIVE DATA (rounding is fine). If it is missing, say you don't have it.
@@ -795,12 +797,12 @@ function guardrailSummary(drops = [], extra = {}) {
 /**
  * Non-streaming turn. Kept for callers that want one JSON blob (tests, scripts, PDF flows).
  */
-async function ask(input = {}) {
+async function legacyAsk(input = {}) {
   const prep = await prepareTurn(input);
   const { q, context, rendered, groundingMs, startedAt } = prep;
 
   const deterministicReason = mustUseDeterministic(context);
-  const useLlm = llmAdapter.isEnabled() && !deterministicReason;
+  const useLlm = !input.noLlm && llmAdapter.isEnabled() && !deterministicReason;
 
   const cacheKey = fingerprint(q.toLowerCase(), rendered.text);
   if (useLlm) {
@@ -896,7 +898,7 @@ async function ask(input = {}) {
  * nothing has been shown, so the reply is regenerated once — then falls back to the
  * deterministic reply. There is never a second "verified version" of an answer already shown.
  */
-async function* askStream(input = {}) {
+async function* legacyAskStream(input = {}) {
   yield { type: 'status', phase: 'understanding' };
 
   const prep = await prepareTurn(input);
@@ -908,7 +910,7 @@ async function* askStream(input = {}) {
   yield { type: 'status', phase: 'grounded', contextTokens: rendered.approxTokens };
 
   const deterministicReason = mustUseDeterministic(context);
-  const useLlm = llmAdapter.isEnabled() && !deterministicReason;
+  const useLlm = !input.noLlm && llmAdapter.isEnabled() && !deterministicReason;
 
   const emitFinal = async ({ answer, method, provider, model, usage, ttftMs, guardrail, cacheHit }) => {
     const summary = await memoryService.maybeSummarize({ history: input.history || [], memory: prep.memory, signal: input.signal });
@@ -1060,9 +1062,95 @@ async function* askStream(input = {}) {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/* routing: the tool-calling agent first, the rule-based pipeline as   */
+/* the last resort                                                     */
+/* ------------------------------------------------------------------ */
+
+const QUOTA_NOTE = {
+  en: 'Our AI assistant has reached today’s free usage limit, so this is a simpler answer straight from our records.',
+  hi: 'हमारे AI सहायक की आज की मुफ़्त सीमा पूरी हो गई है, इसलिए यह हमारे रिकॉर्ड से सीधा, सरल जवाब है।',
+  hinglish: 'Hamare AI assistant ki aaj ki free limit poori ho gayi hai, isliye ye hamare records se seedha, simple jawab hai.',
+};
+
+function useAgent(input) {
+  return !input.noLlm && agent.isEnabled() && llmAdapter.isEnabled();
+}
+
+/** Fallback input for the rule-based pipeline: app state mapped onto its lat/lng fields, no LLM. */
+function fallbackInput(input) {
+  let appState = null;
+  try {
+    appState = deriveAppState(input, memoryService.normalizeMemory(input.session || {}));
+  } catch {
+    appState = null;
+  }
+  return { ...(appState ? agent.legacyInput(input, appState) : input), noLlm: true };
+}
+
+function withQuotaNote(envelope, err) {
+  if (!err?.quotaExhausted || !envelope) return envelope;
+  const lang = envelope.language?.reply || 'en';
+  const note = QUOTA_NOTE[lang] || QUOTA_NOTE.en;
+  telemetry.recordAgentTurn({ rounds: 0, quotaFallback: true });
+  return { ...envelope, answer: `${note}\n${envelope.answer}`, method: 'rule_based_quota', quotaExhausted: true };
+}
+
+/**
+ * One copilot turn as a single JSON envelope. Uses the agent when enabled and the LLM is
+ * configured; on any LLM failure falls back to the rule-based pipeline.
+ */
+async function ask(input = {}) {
+  if (!useAgent(input)) return legacyAsk(input);
+  try {
+    return await agent.ask(input);
+  } catch (err) {
+    if (err.code === 'LLM_CANCELLED' || err instanceof AppError) throw err;
+    telemetry.recordTurn({ method: 'agent_fallback', error: err.message });
+    return withQuotaNote(await legacyAsk(fallbackInput(input)), err);
+  }
+}
+
+/**
+ * Streaming turn. Agent events pass straight through; if the agent fails before any text was
+ * shown, the rule-based stream answers instead (with the quota note when that is the reason).
+ */
+async function* askStream(input = {}) {
+  if (!useAgent(input)) {
+    yield* legacyAskStream(input);
+    return;
+  }
+  yield { type: 'status', phase: 'understanding' };
+  try {
+    yield* agent.runAgent(input, { stream: true });
+    return;
+  } catch (err) {
+    if (err.code === 'LLM_CANCELLED' || err instanceof AppError) throw err;
+    telemetry.recordTurn({ method: 'agent_fallback', error: err.message });
+    const note = err.quotaExhausted;
+    let noteSent = false;
+    let lang = 'en';
+    for await (const event of legacyAskStream(fallbackInput(input))) {
+      if (event.type === 'status' && event.phase === 'understanding') continue;
+      if (event.type === 'meta') lang = event.payload?.language?.reply || lang;
+      if (note && event.type === 'token' && !noteSent) {
+        noteSent = true;
+        yield { type: 'token', text: `${QUOTA_NOTE[lang] || QUOTA_NOTE.en}\n` };
+      }
+      if (event.type === 'final') {
+        yield { type: 'final', payload: withQuotaNote(event.payload, err) };
+        continue;
+      }
+      yield event;
+    }
+  }
+}
+
 module.exports = {
   ask,
   askStream,
+  legacyAsk,
+  legacyAskStream,
   ruleBasedAnswer,
   buildMapActions,
   buildFollowUps,

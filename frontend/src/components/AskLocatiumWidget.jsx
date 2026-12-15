@@ -125,6 +125,21 @@ function OppList({ opportunities, onFly }) {
   );
 }
 
+/** "tool:get_site_details:risks,utilities" → the friendliest matching status string. */
+function phaseLabel(phase, t) {
+  if (!phase) return t('voice.Working');
+  if (phase.startsWith('tool:')) {
+    const [name, aspects = ''] = phase.slice(5).split(':');
+    const aspect = ['risks', 'utilities'].some((a) => aspects.includes(a)) ? 'risks' : aspects.includes('price') ? 'price' : null;
+    const specific = aspect ? `copilot.tool.${name}.${aspect}` : null;
+    if (specific && t(specific) !== specific) return t(specific);
+    const generic = `copilot.tool.${name}`;
+    return t(generic) !== generic ? t(generic) : t('voice.Working');
+  }
+  const key = `copilot.phase.${phase}`;
+  return t(key) !== key ? t(key) : t('voice.Working');
+}
+
 export function AskLocatiumWidget() {
   const [open, setOpen] = useState(false);
   useEffect(() => useDashboardStore.subscribe((state, previous) => {
@@ -144,6 +159,8 @@ export function AskLocatiumWidget() {
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState('');
   const [session, setSession] = useState({});
+  // The ranked list the copilot showed last, so "#2" means the same site to the user and the bot.
+  const [lastShortlist, setLastShortlist] = useState([]);
   const siteLang = useLangStore((state) => state.lang);
   const [messages, setMessages] = useState(() => [
     {
@@ -176,6 +193,8 @@ export function AskLocatiumWidget() {
   const selectionIsExplicit = useDashboardStore((s) => s.selectionIsExplicit);
   const view = useDashboardStore((s) => s.view);
   const flyTo = useDashboardStore((s) => s.flyTo);
+  const panTo = useDashboardStore((s) => s.panTo);
+  const selectedFeature = useDashboardStore((s) => s.selectedFeature);
   const setInvestorHighlights = useDashboardStore((s) => s.setInvestorHighlights);
   const setActiveInspectorTab = useDashboardStore((s) => s.setActiveInspectorTab);
   const setActiveLeftTab = useDashboardStore((s) => s.setActiveLeftTab);
@@ -207,6 +226,82 @@ export function AskLocatiumWidget() {
     if (!listRef.current) return;
     listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, open, busy]);
+
+  // When did the user drop the current pin? A copilot "show on map" is not a pin the user placed.
+  const pinRef = useRef(null);
+  useEffect(() => {
+    const userPin = selectionIsExplicit && selectedLocation && selectedLocation.landType !== 'Ask LOCATIUM';
+    if (!userPin) {
+      if (!selectionIsExplicit) pinRef.current = null;
+      return;
+    }
+    const prev = pinRef.current;
+    if (!prev || prev.lat !== selectedLocation.lat || prev.lng !== selectedLocation.lng) {
+      pinRef.current = { lat: selectedLocation.lat, lng: selectedLocation.lng, placedAt: Date.now(), label: selectedLocation.name };
+    }
+  }, [selectionIsExplicit, selectedLocation]);
+
+  /** What the user is looking at, sent with every message (validated again on the server). */
+  function buildAppState() {
+    const st = session?.state || {};
+    const siteId = selectedFeature?.investorZoneId || null;
+    return {
+      pin: pinRef.current,
+      viewport: view ? { center: { lat: view.lat, lng: view.lng }, zoom: view.zoom, bbox: view.bbox || null } : null,
+      selectedSite: siteId ? { id: siteId, name: selectedFeature?.name || selectedLocation?.name || null } : null,
+      lastShortlist,
+      filters: { purpose: st.purpose || st.sector || null, district: st.district || null, budgetInr: st.budgetInr || null, risk: st.risk || null },
+      uiLanguage: langPref === 'auto' ? 'auto' : langPref,
+    };
+  }
+
+  /** Run the map/panel changes the copilot asked for. Read-only: nothing is saved or sent. */
+  function runUiActions(uiActions = [], opportunities = []) {
+    const coordsFor = (id) => {
+      const z = opportunities.find((o) => o.id === id);
+      return z?.center?.lat != null ? { id, name: z.name, lat: z.center.lat, lng: z.center.lng } : null;
+    };
+    for (const a of uiActions || []) {
+      const points = [
+        ...(a.points || []).filter((p) => p.lat != null && p.lng != null),
+        ...(a.ids || []).filter((id) => !(a.points || []).some((p) => p.id === id && p.lat != null)).map(coordsFor).filter(Boolean),
+      ];
+      const first = points[0] || (a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng } : null);
+      const frame = () => {
+        const all = [...points, ...(a.lat != null && a.lng != null ? [{ lat: a.lat, lng: a.lng }] : [])];
+        if (all.length > 1) {
+          const lngs = all.map((p) => p.lng);
+          const lats = all.map((p) => p.lat);
+          panTo({ bounds: [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]] });
+        } else if (all[0]) {
+          panTo({ lng: all[0].lng, lat: all[0].lat, zoom: a.zoom || 12 });
+        }
+      };
+      if (a.type === 'show_on_map' && first) panTo({ lng: first.lng, lat: first.lat, zoom: a.zoom || 12 });
+      if (a.type === 'open_site_card' && first) {
+        flyTo({
+          lng: first.lng,
+          lat: first.lat,
+          zoom: a.zoom || 12,
+          name: first.name || 'Site',
+          type: 'Ask LOCATIUM',
+          feature: first.id ? { investorZoneId: first.id, id: first.id, name: first.name } : null,
+        });
+        if (rightCollapsed) toggleRight();
+        setActiveInspectorTab('investor');
+      }
+      if (a.type === 'pin_matches' && points.length) {
+        setInvestorHighlights(points.map((p, i) => ({ id: p.id, rank: i + 1, name: p.name, center: { lat: p.lat, lng: p.lng } })));
+        frame();
+      }
+      if (a.type === 'fit_bounds') frame();
+      if (a.type === 'open_compare' && (a.ids || []).length >= 2) {
+        window.dispatchEvent(new CustomEvent('locatium:compare-zones', { detail: a.ids.slice(0, 4) }));
+        if (rightCollapsed) toggleRight();
+        setActiveInspectorTab('investor');
+      }
+    }
+  }
 
   function runAction(action) {
     if (!action) return;
@@ -450,6 +545,7 @@ export function AskLocatiumWidget() {
   function resetChat() {
     stopSpeaking();
     setSession({});
+    setLastShortlist([]);
     clearAssistantMemory().catch(() => {});
     setMessages([
       {
@@ -469,31 +565,8 @@ export function AskLocatiumWidget() {
     const query = String(text || input).trim();
     if (!query || busy) return;
 
-    const confirmLike =
-      /^(yes|yep|yeah|ok|okay|do it|go ahead|please do|add it|save it|email it|haan|ha|kar do|theek hai|ok kar do)(?:\s+(?:add it|save it|email it|do it|please|kar do))?[.!?]*$/i;
-    if (confirmLike.test(query)) {
-      let lastIdx = -1;
-      for (let i = messages.length - 1; i >= 0; i -= 1) {
-        if (messages[i].role === 'assistant' && messages[i].proposals?.length) {
-          lastIdx = i;
-          break;
-        }
-      }
-      if (lastIdx >= 0) {
-        const proposals = messages[lastIdx].proposals;
-        const q = query.toLowerCase();
-        const picked =
-          (/email/.test(q) && proposals.find((p) => p.type === 'emailReport')) ||
-          (/\b(report|pdf)\b/.test(q) && proposals.find((p) => p.type === 'generateReport')) ||
-          (/\b(add|pipeline|save)\b/.test(q) && proposals.find((p) => p.type === 'addToPipeline')) ||
-          proposals[0];
-        setInput('');
-        setMessages((prev) => [...prev, { role: 'user', text: query }]);
-        await runProposal(picked, lastIdx);
-        return;
-      }
-    }
-
+    // A typed "yes" goes to the copilot like any other message: it re-offers the action and the
+    // user still taps Confirm. Side effects never run from typed text.
     setInput('');
     const history = messages
       .filter((m) => m.role === 'user' || m.role === 'assistant')
@@ -544,10 +617,11 @@ export function AskLocatiumWidget() {
           history,
           session,
           language: langPref === 'auto' ? undefined : langPref,
+          appState: buildAppState(),
         },
         {
           signal: abortRef.current.signal,
-          onStatus: (phase) => setPhase(phase),
+          onStatus: (phase, detail) => setPhase(phase === 'tool' && detail ? `tool:${detail}` : phase),
           onMeta: (meta) => {
             // Cards, map actions and chips can render before the prose finishes.
             patchLast({
@@ -571,16 +645,20 @@ export function AskLocatiumWidget() {
           onGuardrail: () => {},
           onFinal: (final) => {
             if (final.session) setSession(final.session);
+            if (Array.isArray(final.shortlist) && final.shortlist.length) {
+              setLastShortlist(final.shortlist.map((r) => ({ rank: r.rank, id: r.id, name: r.name })));
+            }
+            if (final.uiActions?.length) runUiActions(final.uiActions, final.opportunities || []);
+            // Chips come from the reply itself (written for this answer, in the user's language).
+            const chips = Array.isArray(final.suggestions) ? final.suggestions : final.followUps || [];
             patchLast({
               text: final.answer,
               method: final.method,
               disclaimer: final.disclaimer,
               actions: final.mapActions || [],
               proposals: final.actionProposals || [],
-              followUps: (final.beginner?.isNew && final.beginner.starters?.length
-                ? final.beginner.starters
-                : final.followUps || []).slice(0, 3),
-              followUpLabels: final.beginner?.isNew && final.beginner.starters?.length ? null : final.followUpLabels || null,
+              followUps: chips.slice(0, 3),
+              followUpLabels: Array.isArray(final.suggestions) ? null : final.followUpLabels || null,
               opportunities: final.opportunities || [],
               scoredLocation: final.scoredLocation,
               intents: final.intents,
@@ -610,7 +688,7 @@ export function AskLocatiumWidget() {
         text: `Couldn’t reach the copilot — ${err.message}. Try again, or use Investor filters on the right.`,
         method: 'error',
         streaming: false,
-        followUps: STARTER_CHIPS.slice(0, 3),
+        followUps: [],
       });
     } finally {
       setBusy(false);
@@ -904,7 +982,7 @@ export function AskLocatiumWidget() {
             {busy ? (
               <div className="flex items-center gap-2 text-xs text-ds-text-tertiary">
                 <Loader2 size={14} className="animate-spin text-ds-accent" />
-                {(phase && t('copilot.phase.' + phase)) || t('voice.Working')}
+                {phaseLabel(phase, t)}
               </div>
             ) : null}
           </div>

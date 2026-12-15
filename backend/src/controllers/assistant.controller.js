@@ -28,6 +28,9 @@ function parseBody(body = {}) {
     zoneIds: body.zoneIds,
     history: Array.isArray(body.history) ? body.history.slice(-8) : [],
     session: body.session && typeof body.session === 'object' ? body.session : {},
+    // Pin, viewport, open site card, last shortlist, filters, UI language. Validated and clamped
+    // in assistant-appstate.service; never used for auth.
+    appState: body.appState && typeof body.appState === 'object' && !Array.isArray(body.appState) ? body.appState : undefined,
   };
 }
 

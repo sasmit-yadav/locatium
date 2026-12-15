@@ -1082,6 +1082,22 @@ async function compareZones(query = {}) {
   };
 }
 
+/**
+ * One site, scored the same way as a shortlist row (lite enrichment), plus the nearby-facility /
+ * utility / environment counts when asked. Used by the copilot's get_site_details tool; it is a
+ * composition of existing functions, not a second scoring path.
+ */
+async function getZoneBrief(zoneId, { sector = 'industrial', withContext = false } = {}) {
+  const pool = ensurePool();
+  const zone = await fetchZoneById(pool, zoneId);
+  const [scoredRows, context] = await Promise.all([
+    scoreZonesParallel([zone], clean(sector).toLowerCase() || 'industrial'),
+    withContext ? getZoneContext(pool, zone) : Promise.resolve(null),
+  ]);
+  const scored = scoredRows?.[0] || zone;
+  return { ...sanitizeOpportunityRow(scored), geometry: null, context };
+}
+
 async function getPlotInventory(zoneId, query = {}) {
   const pool = ensurePool();
   const zone = await fetchZoneById(pool, zoneId);
@@ -1097,4 +1113,5 @@ module.exports = {
   getZoneAnalysis,
   compareZones,
   getPlotInventory,
+  getZoneBrief,
 };

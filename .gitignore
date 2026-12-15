@@ -60,3 +60,7 @@ map_new/
 
 # Files delivered by the Claude desktop app
 Claude outputs/
+
+# agent eval output
+backend/tests/agent-eval/results/
+backend/tests/agent-eval/*.log

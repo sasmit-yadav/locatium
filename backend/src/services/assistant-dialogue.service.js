@@ -46,7 +46,7 @@ const SMALLTALK = [
 const CASUAL_RE = /\b(bro|bruh|bhai|yaar|yar|dude|boss|brother)\b/;
 
 /** "Is jagah ka score", "yahan kaisi hai" — explicitly about the place on screen. */
-const DEICTIC_RE = /\b(yahan|yaha|yahaa|idhar|is jagah|iss jagah|ye jagah|yeh jagah|is jageh|this place|this spot|this location|this site|this plot|this area|here|is area|is plot)\b/;
+const DEICTIC_RE = /\b(yahan|yaha|yahaa|idhar|is jagah|iss jagah|ye jagah|yeh jagah|is jageh|this place|this spot|this location|this site|this plot|this area|here|is area|is plot|my pin|the pin|pin (?:lagayi|lagaya|lagai|dala|daala|rakha)|jaha(?:n)? (?:maine|pe|par)|wahan jaha)\b/;
 /** Asking how good a place is, with or without pointing at it. */
 const PLACE_QUESTION_RE = /\b(kaisi|kaisa|kaise hai|how is|how good|is it good|worth|score|rating|check|theek hai kya|sahi hai kya|lena chahiye|should i buy|accha hai|achhi hai)\b/;
 /** Explicit "show me options" wording. */
@@ -190,6 +190,12 @@ function planTurn({ query, bridged, memory = {}, hasPin = false, hasViewCenter =
     if ((s.re.test(norm) || s.dev.test(raw)) && words.length <= 7 && !hasAnySlot(slots) && !PIPELINE_INTENTS.has(primary)) {
       return { ...base, act: 'smalltalk', smalltalk: s.kind, route: 'reply', ask: null, state };
     }
+  }
+
+  // "Risks here?" / "jaha maine pin lagayi uska risk" is about the pin, even with a shortlist in
+  // memory. Checked before the pipeline shortcut, which would otherwise answer about the list.
+  if (hasPin && DEICTIC_RE.test(norm) && !slots.district && !/#\s*\d|\b(compare|vs)\b/.test(norm)) {
+    return { ...base, act: 'location_query', route: 'score', ask: null, state };
   }
 
   // Comparisons, risks, diligence, policy, reports: the existing pipeline already does these well.
