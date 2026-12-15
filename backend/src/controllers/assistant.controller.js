@@ -20,6 +20,9 @@ function parseBody(body = {}) {
     query: body.query,
     lat: body.lat,
     lng: body.lng,
+    // Map centre: only used when the user explicitly asks about "this place" without a pin.
+    viewLat: body.viewLat,
+    viewLng: body.viewLng,
     sector: body.sector,
     district: body.district,
     zoneIds: body.zoneIds,

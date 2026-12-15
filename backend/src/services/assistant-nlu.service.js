@@ -97,7 +97,7 @@ const INTENT_PATTERNS = {
 };
 
 const SECTOR_HINTS = {
-  industrial: ['industrial', 'industry', 'factory', 'warehouse', 'plant', 'imt', 'manufactur', 'logistics', 'godown', 'udyog'],
+  industrial: ['industrial', 'godam', 'godaam', 'godown', 'industry', 'factory', 'warehouse', 'plant', 'imt', 'manufactur', 'logistics', 'udyog'],
   residential: ['residential', 'housing', 'apartment', 'flat', 'colony', 'township', 'ghar'],
   commercial: ['commercial', 'retail', 'office', 'mall', 'shop', 'showroom', 'it park'],
   agricultural: ['agricultur', 'farm', 'crop', 'kheti', 'farmland'],
@@ -151,7 +151,8 @@ function scoreIntent(norm, patterns) {
 }
 
 function detectIntents(query = '', session = {}) {
-  const norm = normalizeText(query);
+  // "mere paas 2 crore" means "I have", not "near" — it must not read as a nearby question.
+  const norm = normalizeText(query).replace(/\b(mere|hamare|humare|apne|mera|hamara)\s+paas\b/g, '$1');
   const scores = {};
   for (const [intent, patterns] of Object.entries(INTENT_PATTERNS)) {
     scores[intent] = scoreIntent(norm, patterns);
@@ -350,7 +351,7 @@ function needsClarification({ intents, district, budgetInr, hasPoint, query, ses
 }
 
 function extractEntities(query, session = {}, mapState = {}) {
-  const hasPoint = Number.isFinite(Number(mapState.lat)) && Number.isFinite(Number(mapState.lng));
+  const hasPoint = mapState.lat != null && mapState.lng != null && mapState.lat !== '' && mapState.lng !== '' && Number.isFinite(Number(mapState.lat)) && Number.isFinite(Number(mapState.lng));
   const sector = detectSector(query, session);
   const district = detectDistrict(query, session);
   const intents = detectIntents(query, { ...session, hasMapPoint: hasPoint });
@@ -360,7 +361,11 @@ function extractEntities(query, session = {}, mapState = {}) {
   if (preference === 'cheaper' && !hasExplicitBudget(query) && session.budgetInr) {
     budgetInr = Math.round(Number(session.budgetInr) * 0.6);
   }
-  const clarification = needsClarification({
+  const explicitSector = detectSector(query, { sector: 'unspecified' }) !== 'unspecified';
+  const sectorConfirmed = explicitSector || session.sectorConfirmed === true;
+  const statewide = session.statewide === true;
+  let clarification;
+  clarification ||= needsClarification({
     intents,
     district,
     budgetInr,
@@ -381,6 +386,8 @@ function extractEntities(query, session = {}, mapState = {}) {
     preference,
     confirmTurn: CONFIRM_RE.test(String(query || '').trim()),
     hasPoint,
+    sectorConfirmed,
+    statewide,
     clarification,
   };
 }

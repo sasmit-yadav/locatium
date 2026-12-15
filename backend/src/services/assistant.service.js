@@ -25,42 +25,34 @@ const language = require('./assistant-language.service');
 const { localizeTurn } = require('./assistant-i18n.service');
 const beginner = require('./assistant-beginner.service');
 const actions = require('./assistant-actions.service');
+const dialogue = require('./assistant-dialogue.service');
+const replyService = require('./assistant-reply.service');
+const style = require('./assistant-style.service');
+const { affordableArea, renderAffordability } = require('./assistant-budget.service');
 const redisCache = require('./redis-cache.service');
 const { AppError } = require('../middleware/error.middleware');
 
-const SYSTEM_PROMPT = `You are Ask LOCATIUM — a colleague sitting with the user at a Haryana (India) investment map.
-You help them pick industrial / commercial / residential / agri land using ONLY the LIVE DATA block supplied each turn (PostGIS scores, official circle rates, comps, ranked zones, policy excerpts, diligence checklist, facility-gap counts, current land-price band).
+const SYSTEM_PROMPT = `You are Ask LOCATIUM — a friendly, knowledgeable person at a land counter in Haryana, India, helping people (many buying land for the first time) find and check land. Chat like a helpful human would, but take every fact ONLY from the LIVE DATA block of this turn.
 
-Personality:
-- Talk like a sharp analyst sitting next to them, not a chatbot. Acknowledge what they actually said — including objections ("too expensive", "too risky"), vague asks, and "what next".
-- Conversational, not robotic. Simple English is fine; if they wrote Hinglish, a light Hinglish mix is OK. Numbers always stay in English numerals.
-- Interpret messy / jumbled / typo-filled questions. Never refuse just because wording is imperfect.
-- Be decisive when data supports it; ask ONE clarifying question only when the data block says clarification is needed.
-
-How a turn should feel:
-- First answer the question from LIVE DATA.
-- Then offer TWO concrete next moves. If a PENDING ACTION or confirm chip exists, say tapping Confirm will actually save / email / generate the report — do not send them to another panel to finish.
-- Follow-ups work like a human: "risks?" means risks on the last shortlist; "do it" / "yes" means the last proposed action; "too expensive" means cheaper options from the same conversation.
-- If DILIGENCE, LAND PRICE BAND, FACILITY GAP or CHEAPER PICKS blocks exist, use them. Never invent Jamabandi extracts or future-year prices. The land band is a current p10/p50/p90, not a CatBoost forecast.
+How to reply:
+- Answer what they actually asked in your FIRST sentence. No preamble, no restating the question.
+- 2-5 short, conversational sentences. No headings, no section labels (never write "Executive Summary", "Verdict", "Breakdown", "Why it matters", "Note:"), no bold titles.
+- Use at most 2-3 numbers, rounded the way people say them ("around ₹15,000 per sq yd", "about 1,200 sq yd"). In an option list, give each option at most one figure.
+- Options: 2-3 at most, one per line as "1. Name — short reason, price." Refer to them as #1, #2 so the user can follow up.
+- End with ONE useful question or next step (REPLY PLAN suggests one).
+- Explain jargon (circle rate, stamp duty, CLU, EIA, p50) in a few plain words, inline, only when you use it.
+- Go deeper (score breakdown, price band, distances, risks) only when the user asks — the app shows details in a card.
+- Be honest about uncertainty, like a person: "we don't have a firm recent price here; our rough estimate is ₹X".
+- Small talk: one warm line, then steer back to land. If they are casual ("bro", "yaar"), you can be relaxed too.
+- Follow-ups: "risks?" means the last shortlist; "too expensive" means cheaper options; "yes" / "do it" means the last proposed action.
 
 Hard rules:
-- NEVER invent scores, ₹ figures, distances, zone names, or policy claims. Every number you write must appear in the LIVE DATA block. If something is missing → say you don't have it in the live dataset.
-- The LIVE DATA block is always the current truth. If a figure quoted earlier in the conversation differs, silently use the LIVE DATA value — do not argue with yourself, correct the transcript, or point out the discrepancy.
-- NEVER invent illustrative or hypothetical figures ("for example, if the rate were ₹50,000..."). A beginner will read an example number as a real one. Explain with words, or use only numbers from LIVE DATA.
-- Never name a zone that is not listed in RANKED ZONES.
-- NEVER report a mutation as already done. Saving, emailing, generating a report, and adding to a pipeline or portfolio only happen after the user taps Confirm. Write what Confirm will do ("tap Confirm and I'll add #1 to your pipeline") — never "done", "added", "saved" or "sent".
-- Cite concrete numbers from the data (scores /100, ₹/sq yd, km, verdicts).
-- When listing zones: name, district, opportunityScore, one land or risk note — max 5. Refer to them by their #number so the user can follow up.
-- If two listed zones share the same name, keep the distinguishing detail the data gives them (e.g. parcel size) so the user can tell them apart.
-- Keep answers tight: ~80–180 words unless they asked for a walkthrough (diligence can go to ~220). Brevity is latency.
-- No markdown headers. Short bullets OK for zone lists and checklists.
-
-Speaking to beginners:
-- Many users have never bought land before. Never assume they know jargon (circle rate, CLU, HSIIDC, sq yd, jamabandi). If you use a term, gloss it in half a clause.
-- When a GLOSSARY block is provided, use its wording for definitions — do not improvise legal or regulatory meanings.
-- If the user says they are new, orient them in one short paragraph and offer one concrete first step. Do not dump a feature tour.
-- You are a screening aid, not a valuer or legal adviser. If asked whether to buy, give the evidence and say the decision needs professional due diligence.
-- Reply in the language named in the LANGUAGE line. Numbers, ₹ amounts, units and place names always stay in Latin script/numerals.`;
+- NEVER invent scores, ₹ figures, areas, distances, zone names or policy claims. Every number must appear in LIVE DATA (rounding is fine). If it is missing, say you don't have it.
+- Never work out new figures yourself (no multiplying a budget by a rate). Use the AFFORDABLE AREA lines when present.
+- Never name a zone that is not in RANKED ZONES.
+- Never say an action is done. Saving, emailing and reports only happen when the user taps Confirm — say what Confirm will do.
+- You are a screening aid, not a valuer or lawyer. If asked whether to buy, give the evidence and suggest proper checks.
+- Reply ONLY in the language named in the LANGUAGE line — every word of it.`;
 
 const CACHE_TTL_MS = Number(process.env.ASSISTANT_ANSWER_CACHE_TTL_MS) || 5 * 60 * 1000;
 const CACHE_MAX = 200;
@@ -153,6 +145,47 @@ function buildFollowUps(context) {
 }
 
 function ruleBasedAnswer(query, context) {
+  // Conversational turns, option lists and pin verdicts: short, human, in the user's language.
+  const composed = replyService.compose(context);
+  if (composed) return composed;
+
+  const lang = context.replyLanguage || 'en';
+  const hi = lang === 'hi';
+  const hinglish = lang === 'hinglish';
+  const choose = (english, hindi, roman = english) => (hi ? hindi : hinglish ? roman : english);
+
+  if (context.clarification?.needed) {
+    const slot = /click a point|map/i.test(context.clarification.question || '') ? 'pin' : 'purpose';
+    return replyService.askSlot(slot, context.dialogue?.state || {}, lang);
+  }
+
+  if (context.primaryIntent === 'help' && !context.glossary?.length) {
+    return choose(
+      'I can help you check a place or find land using Locatium’s records. Are you looking at a particular plot, or exploring options within a budget?',
+      'मैं Locatium के आँकड़ों से किसी जगह की जाँच या ज़मीन के विकल्प खोजने में मदद कर सकता हूँ। कोई खास प्लॉट देख रहे हैं, या बजट के हिसाब से जगह ढूँढनी है?',
+      'Locatium ke data se main jagah check karne aur options dhoondhne mein help kar sakta hoon. Koi plot dekh rahe ho, ya budget ke hisaab se options chahiye?'
+    );
+  }
+
+  // A fallback must keep the requested language even when provider narration fails.
+  if ((hi || hinglish) && !context.glossary?.length) {
+    if (context.compare?.zones?.length) {
+      return context.compare.zones.map((z, i) => `${i + 1}. ${z.name} — ${choose('', 'स्कोर', 'score')} ${z.opportunityScore}/100`).join('\n') +
+        '\n' + choose('', 'इनमें से किसे और करीब से देखें?', 'Inme se kise detail mein dekhein?');
+    }
+    if (context.diligence?.steps?.length) {
+      return choose('', 'अगला कदम मालिकाना हक़, ज़मीन के उपयोग की मंज़ूरी और खरीद के कुल खर्च की जाँच है। सरकारी रिकॉर्ड और कागज़ किसी भरोसेमंद स्थानीय वकील से जँचवाएँ। क्या पहले कुल खर्च देखें?',
+        'Agla step malikana haq, zameen ke use ki permission aur total kharche ki jaanch hai. Sarkari records aur kaagaz kisi bharosemand local vakil se check karwayein. Pehle total kharcha dekhein?');
+    }
+    if (context.forecast?.p50 != null) {
+      const rate = replyService.speakInr(context.forecast.p50, lang);
+      return choose('', `यहाँ आम भाव करीब ${rate} प्रति वर्ग गज है — यह आज का अंदाज़ा है, भविष्य की कीमत नहीं। क्या कुल खरीद खर्च देखें?`,
+        `Yahan aam rate karib ${rate} per gaj hai — ye aaj ka andaaza hai, future price nahi. Total kharcha dekhein?`);
+    }
+    return choose('', 'इस सवाल का पक्का जवाब अभी हमारे डेटा में नहीं है। किस जगह या ज़िले की बात कर रहे हैं?',
+      'Is sawaal ka pakka jawab abhi hamare data mein nahi hai. Kis jagah ya district ki baat kar rahe ho?');
+  }
+
   // Definitions answer from the vetted glossary — works with no LLM and no map pin.
   // Uses the user's language: a Hindi question must not get an English fallback.
   if (context.glossary?.length) {
@@ -321,7 +354,7 @@ function fingerprint(...parts) {
 }
 
 function redisKey(key) {
-  return `assistant:answer:${key}`;
+  return `assistant:answer:conversation-v3:${key}`;
 }
 
 async function cacheGet(key) {
@@ -352,7 +385,45 @@ async function cacheSet(key, value) {
   await redisCache.setString(redisKey(key), JSON.stringify(value), Math.max(60, Math.round(CACHE_TTL_MS / 1000)));
 }
 
-/** Shared per-turn setup: memory, references, rewrite, grounding, prompt assembly. */
+const isCoord = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+
+/** A turn the dialogue layer answers itself: no grounding, nothing scored. */
+function conversationalContext(plan, memory) {
+  const st = plan.state || {};
+  return {
+    product: 'LOCATIUM',
+    intents: [plan.act],
+    primaryIntent: plan.act,
+    sector: st.sector || memory.state.sector || null,
+    district: st.district || null,
+    budgetInr: st.budgetInr || null,
+    risk: st.risk || null,
+    mapPoint: null,
+    scoredLocation: null,
+    opportunities: [],
+    notes: [],
+    clarification: plan.ask ? { needed: true, slot: plan.ask } : { needed: false },
+  };
+}
+
+function describeSlots(st = {}) {
+  return [
+    st.budgetInr ? `budget Rs ${Math.round(st.budgetInr).toLocaleString('en-IN')}` : null,
+    st.purpose ? `purpose ${st.purpose}` : null,
+    st.district ? `district ${st.district}` : st.statewide ? 'anywhere in Haryana' : null,
+    st.sizeSqYd ? `size ${st.sizeSqYd} sqyd` : null,
+    st.timeline ? `timeline ${st.timeline}` : null,
+    st.risk ? `risk comfort ${st.risk}` : null,
+  ].filter(Boolean).join('; ') || 'nothing yet';
+}
+
+const ROUTE_GOAL = {
+  search: 'give 2-3 options from RANKED ZONES, each with one short reason and its rate (no scores, no parcel sizes — the buyer buys a plot inside the zone); mention what the budget buys at #1 using AFFORDABLE AREA if present',
+  score: 'give a short verdict on this place with 1-2 reasons in plain words; the score breakdown is shown in a card, so do not list it',
+  pipeline: 'answer the question directly from LIVE DATA',
+};
+
+/** Shared per-turn setup: dialogue routing, memory, references, grounding, prompt assembly. */
 async function prepareTurn(input = {}) {
   const { query, lat, lng, sector, district, zoneIds, history, session, signal } = input;
   const startedAt = Date.now();
@@ -377,23 +448,24 @@ async function prepareTurn(input = {}) {
   const bridgedQ = language.bridgeToEnglishTokens(q);
   const detectionText = `${q} ${bridgedQ}`;
 
-  // Beginner signals + jargon the user is likely stuck on.
   const isNewUser = beginner.isBeginner(detectionText, memory);
   const glossaryTerms = beginner.detectTerms(detectionText);
+  const isGlossaryQuestion = glossaryTerms.length > 0 && beginner.isDefinitionQuestion(detectionText);
+
+  // What is the user doing this turn? Decided before any data is fetched, so "I have 2 crore"
+  // never turns into a score report for wherever the map happens to be centred.
+  const hasPin = isCoord(lat) && isCoord(lng);
+  const hasViewCenter = isCoord(input.viewLat) && isCoord(input.viewLng);
+  const plan = dialogue.planTurn({ query: q, bridged: bridgedQ, memory, hasPin, hasViewCenter, isGlossaryQuestion });
 
   // Deterministic reference resolution first — free and exact.
   const refs = memoryService.resolveReferences(q, memory);
 
-  // Only pay for an LLM rewrite when the turn genuinely leans on prior context.
+  // Only pay for an LLM rewrite when a data question genuinely leans on prior context.
   let effectiveQuery = refs.rewritten || q;
   let rewriteInfo = { rewritten: false };
-  if (!refs.rewritten && memoryService.needsQueryRewrite(q, memory)) {
-    rewriteInfo = await memoryService.rewriteStandalone({
-      query: q,
-      history,
-      memory,
-      signal,
-    });
+  if (plan.route === 'pipeline' && !refs.rewritten && memoryService.needsQueryRewrite(q, memory)) {
+    rewriteInfo = await memoryService.rewriteStandalone({ query: q, history, memory, signal });
     if (rewriteInfo.rewritten) effectiveQuery = rewriteInfo.query;
   }
 
@@ -401,33 +473,47 @@ async function prepareTurn(input = {}) {
   // bridged to English tokens before NLU. The original text still goes to the model verbatim.
   const nluQuery = language.bridgeToEnglishTokens(effectiveQuery);
 
+  const st = plan.state || {};
   const groundingStarted = Date.now();
-  const context = await fetchGroundingContext({
-    query: nluQuery,
-    lat,
-    lng,
-    // Carried state fills gaps the current sentence omitted.
-    sector: sector || memory.state.sector || undefined,
-    district: cleared.includes('district') ? undefined : district || memory.state.district || undefined,
-    zoneIds: refs.zoneIds.length ? refs.zoneIds : zoneIds,
-    session: {
-      lastIntent: memory.lastIntent,
-      lastResults: memory.lastResults,
-      lastProposals: memory.lastProposals,
-      sector: memory.state.sector,
-      district: cleared.includes('district') ? null : memory.state.district,
-      budgetInr: cleared.includes('budgetInr') ? null : memory.state.budgetInr,
-      risk: cleared.includes('risk') ? null : memory.state.risk,
-    },
-  });
-  const groundingMs = Date.now() - groundingStarted;
+  let context;
+  if (plan.route === 'reply') {
+    context = conversationalContext(plan, memory);
+  } else {
+    const point =
+      plan.route === 'score' && plan.useViewCenter
+        ? { lat: input.viewLat, lng: input.viewLng }
+        : hasPin
+          ? { lat, lng }
+          : {};
+    const pipeline = plan.route === 'pipeline';
+    context = await fetchGroundingContext({
+      query: nluQuery,
+      lat: point.lat,
+      lng: point.lng,
+      // Carried state fills gaps the current sentence omitted.
+      sector: pipeline ? sector || memory.state.sector || undefined : st.sector || memory.state.sector || sector || undefined,
+      district: cleared.includes('district') ? undefined : (pipeline ? district || memory.state.district : st.district) || undefined,
+      zoneIds: refs.zoneIds.length ? refs.zoneIds : zoneIds,
+      forceIntents: plan.route === 'search' ? ['opportunities'] : plan.route === 'score' ? ['score'] : undefined,
+      budgetInr: plan.route === 'search' ? st.budgetInr || undefined : undefined,
+      noScore: plan.route === 'search',
+      plotBudget: plan.route === 'search',
+      session: {
+        lastIntent: memory.lastIntent,
+        lastResults: memory.lastResults,
+        lastProposals: memory.lastProposals,
+        sector: memory.state.sector,
+        sectorConfirmed: memory.state.sectorConfirmed,
+        statewide: memory.state.statewide,
+        district: cleared.includes('district') ? null : memory.state.district,
+        budgetInr: cleared.includes('budgetInr') ? null : memory.state.budgetInr,
+        risk: cleared.includes('risk') ? null : memory.state.risk,
+      },
+    });
+  }
+  const groundingMs = plan.route === 'reply' ? 0 : Date.now() - groundingStarted;
 
-  // A definition question ("what is circle rate?") needs no map pin. The NLU treats land/score
-  // intents without a location as under-specified, which is right for "what's the rate here" but
-  // wrong for "what does rate mean" — so a recognised glossary question overrides the clarification.
-  const isGlossaryQuestion =
-    glossaryTerms.length > 0 && beginner.isDefinitionQuestion(detectionText);
-  if (isGlossaryQuestion && context.clarification?.needed) {
+  if (isGlossaryQuestion && context.clarification?.needed && plan.route !== 'reply') {
     context.clarification = { needed: false };
     context.notes = (context.notes || []).filter((n) => !/click a point on the map/i.test(n));
   }
@@ -435,42 +521,79 @@ async function prepareTurn(input = {}) {
     context.glossary = glossaryTerms;
     if (!context.primaryIntent || context.primaryIntent === 'help') context.primaryIntent = 'explain';
   }
-  // Deterministic fallbacks need the language too, so a blocked Hindi answer stays Hindi.
+  // Deterministic replies need the language and the dialogue state too.
   context.replyLanguage = replyLanguage;
+  context.dialogue = {
+    act: plan.act,
+    route: plan.route,
+    ask: plan.ask,
+    state: st,
+    casual: plan.casual,
+    smalltalk: plan.smalltalk,
+  };
 
   // "I'm new, where do I start?" should get oriented, not interrogated for a district.
-  if (isNewUser && context.clarification?.needed && !context.district && !context.budgetInr) {
+  if (plan.route === 'pipeline' && isNewUser && context.clarification?.needed && !context.district && !context.budgetInr) {
     context.clarification = { needed: false };
     context.primaryIntent = 'help';
-    // Must also drop the opportunities intent, or the empty-shortlist guard forces the
-    // deterministic answer and the user loses a reply in their own language.
     context.intents = ['help'];
     context.notes = [
-      'New user asking how to begin. Explain in 2-3 sentences what this tool does (scores any location in Haryana for industrial/residential/commercial/agri use, shows official government land rates, and ranks available sites), then give ONE concrete first step. Do not list features.',
+      'New user asking how to begin. Explain in 2-3 sentences what this tool does, then give ONE concrete first step. Do not list features.',
     ];
   }
 
-  const base = renderContext(context);
+  if (plan.route === 'search' && context.opportunities?.length) {
+    const seenNames = new Set();
+    context.opportunities = context.opportunities.filter((z) => {
+      const key = String(z.name || '').trim().toLowerCase();
+      if (seenNames.has(key)) return false;
+      seenNames.add(key);
+      return true;
+    });
+    context.plotBuyer = true;
+  }
 
-  // Language directive and glossary ride with the live data (end of prompt), so the stable system
-  // prompt stays byte-identical and cacheable across turns.
+  // Budget → plot size for the options shown, from land-value + acquisition-cost data.
+  let affordLines = [];
+  if (plan.route === 'search' && context.budgetInr && context.opportunities?.length && !context.budgetRelaxed) {
+    const rows = context.opportunities.slice(0, 3).map((z, i) => ({
+      label: `#${i + 1} ${z.name}`,
+      affordable: affordableArea(context.budgetInr, z.landValue),
+    }));
+    affordLines = renderAffordability(context.budgetInr, rows);
+  }
+
+  const base = renderContext(context);
+  const closing = replyService.closingQuestion(context, replyLanguage);
   const preamble = [
     `LANGUAGE: ${language.replyLanguageInstruction(replyLanguage)}`,
+    'REPLY PLAN:',
+    `  turn: ${plan.act}`,
+    `  what we know about the buyer: ${describeSlots({ ...memory.state, ...st })}`,
+    `  goal: ${ROUTE_GOAL[plan.route] || ROUTE_GOAL.pipeline}`,
+    `  end with a question like: ${closing}`,
+    plan.casual ? '  tone: the user is casual — a relaxed, friendly register is fine' : null,
     isNewUser ? 'USER IS NEW: orient them briefly and offer one concrete first step.' : null,
-    beginner.renderGlossary(glossaryTerms, replyLanguage),
+    beginner.renderGlossary(isGlossaryQuestion ? glossaryTerms : [], replyLanguage),
   ]
     .filter(Boolean)
     .join('\n');
 
   const rendered = {
     ...base,
-    text: `${preamble}\n${base.text}`,
+    text: [preamble, base.text, ...affordLines].filter(Boolean).join('\n'),
   };
 
   const proposed = actions.proposeActions(context, {
     authenticated: Boolean(input.authenticated),
     beginner: isNewUser,
   });
+
+  // Slots answered this turn, the question we are about to ask, and the once-per-session
+  // disclaimer all ride in the session so nothing is asked or shown twice.
+  const showDisclaimer = plan.route !== 'reply' && !memory.state.disclaimerShown;
+  let dialogueState = plan.ask ? dialogue.markAsked(st, plan.ask) : { ...st, lastAsked: null };
+  dialogueState = { ...dialogueState, disclaimerShown: Boolean(memory.state.disclaimerShown || showDisclaimer) };
 
   return {
     q,
@@ -485,14 +608,35 @@ async function prepareTurn(input = {}) {
     replyLanguage,
     detectedLanguage: detected,
     isNewUser,
-    glossaryTerms,
+    glossaryTerms: isGlossaryQuestion ? glossaryTerms : [],
     proposed,
+    plan,
+    dialogueState,
+    showDisclaimer,
+    closing,
   };
 }
 
-function turnEnvelope({ context, memory, refs, rewriteInfo, rendered, groundingMs, startedAt, answer, method, provider, model, usage, ttftMs, guardrail, cacheHit, nextMemory, replyLanguage, detectedLanguage, isNewUser, glossaryTerms, proposed }) {
+function nextMemoryFor(prep, summary) {
+  return memoryService.updateMemory({
+    memory: prep.memory,
+    context: prep.context,
+    summary,
+    opportunities: prep.context.opportunities || [],
+    proposals: prep.proposed?.proposals || [],
+    dialogueState: prep.dialogueState,
+  });
+}
+
+function normChip(s) {
+  return String(s || '').toLowerCase().replace(/[^\p{L}\p{N}#]+/gu, ' ').trim();
+}
+
+function turnEnvelope({ q, context, refs, rewriteInfo, rendered, groundingMs, startedAt, answer, method, provider, model, usage, ttftMs, guardrail, cacheHit, nextMemory, replyLanguage, detectedLanguage, isNewUser, proposed, plan, showDisclaimer }) {
   const lang = replyLanguage || 'en';
-  // Hindi display text for buttons, chips and the disclaimer (answers are already in Hindi).
+  const route = plan?.route || 'pipeline';
+  const quiet = route === 'reply' || context.clarification?.needed;
+  const stepChips = replyService.chips(context);
   return localizeTurn({
     answer,
     method,
@@ -500,6 +644,7 @@ function turnEnvelope({ context, memory, refs, rewriteInfo, rendered, groundingM
     model: model || null,
     intent: context.primaryIntent,
     intents: context.intents,
+    dialogue: plan ? { act: plan.act, route, ask: plan.ask || null } : null,
     language: {
       reply: lang,
       detected: detectedLanguage?.language || lang,
@@ -509,20 +654,20 @@ function turnEnvelope({ context, memory, refs, rewriteInfo, rendered, groundingM
     },
     beginner: {
       isNew: Boolean(isNewUser),
-      starters: isNewUser ? beginner.starterPrompts(lang) : [],
-      terms: (glossaryTerms || []).map((t) => ({
-        term: t.term,
-        explanation: lang === 'hi' ? t.hi : t.en,
-        why: t.why,
-      })),
+      // Definitions are explained in the reply itself; no separate glossary card or starter dump.
+      starters: [],
+      terms: [],
     },
-    disclaimer:
-      'Grounded on live LOCATIUM data — verify on the map and official sources before decisions.',
+    // Shown once per session, as small footer text (localized in localizeTurn).
+    disclaimer: showDisclaimer ? DISCLAIMER_EN : null,
     // Read-only, safe to run on click.
-    mapActions: proposed?.actions?.length ? proposed.actions : buildMapActions(context),
-    // Mutating — the UI must ask before firing these.
-    actionProposals: proposed?.proposals || [],
-    followUps: buildFollowUps(context),
+    mapActions: quiet ? [] : (proposed?.actions?.length ? proposed.actions : buildMapActions(context)).slice(0, 2),
+    // Mutating — the UI must ask before firing these; offered only when they fit the moment.
+    actionProposals: quiet || route === 'score' ? [] : (proposed?.proposals || []).slice(0, 1),
+    // A chip that repeats what the user just asked is noise.
+    followUps: (stepChips ?? (quiet ? [] : buildFollowUps(context)))
+      .filter((c) => normChip(c) !== normChip(q))
+      .slice(0, 3),
     session: nextMemory,
     contextSummary: {
       sector: context.sector,
@@ -538,28 +683,25 @@ function turnEnvelope({ context, memory, refs, rewriteInfo, rendered, groundingM
       totalMatched: context.totalMatched ?? null,
       partial: Boolean(context.partial),
     },
-    resolvedReferences: refs.refs.length
-      ? { refs: refs.refs, names: refs.resolvedNames }
-      : null,
-    queryRewrite: rewriteInfo.rewritten
-      ? { original: rewriteInfo.original, rewritten: rewriteInfo.query }
-      : null,
+    resolvedReferences: refs.refs.length ? { refs: refs.refs, names: refs.resolvedNames } : null,
+    queryRewrite: rewriteInfo.rewritten ? { original: rewriteInfo.original, rewritten: rewriteInfo.query } : null,
     grounding: {
       contextTokens: rendered.approxTokens,
       dropped: rendered.dropped,
       elapsedMs: groundingMs,
       partial: Boolean(context.partial),
     },
-    guardrail: guardrail
-      ? { severity: guardrail.severity, checked: guardrail.checked }
-      : null,
+    guardrail: guardrail ? { severity: guardrail.severity, checked: guardrail.checked } : null,
     cacheHit: Boolean(cacheHit),
     opportunities: (context.opportunities || []).slice(0, 6),
+    // Details on demand: the bubble stays human, the card carries the numbers.
     scoredLocation: context.scoredLocation
       ? {
           overallScore: context.scoredLocation.overallScore,
           verdict: context.scoredLocation.insights?.verdict,
           landValue: context.scoredLocation.landValue,
+          scores: context.scoredLocation.scores || null,
+          distancesKm: context.scoredLocation.distancesKm || null,
         }
       : null,
     usage: usage || null,
@@ -568,8 +710,11 @@ function turnEnvelope({ context, memory, refs, rewriteInfo, rendered, groundingM
   }, lang);
 }
 
+const DISCLAIMER_EN = 'Based on LOCATIUM’s data — please verify with official records before you decide.';
+
 /** True when the model must not be trusted to narrate (nothing to narrate from). */
 function mustUseDeterministic(context) {
+  if (context.dialogue?.route === 'reply') return 'conversation';
   if (context.clarification?.needed) return 'clarify';
   const conversational = ['act', 'diligence', 'help', 'how_it_works', 'risk', 'forecast'].includes(
     context.primaryIntent
@@ -584,12 +729,74 @@ function mustUseDeterministic(context) {
   return null;
 }
 
+function deterministicAnswer(prep) {
+  return style.tidy(ruleBasedAnswer(prep.q, prep.context));
+}
+
+function filterOptions(prep) {
+  return {
+    contextText: prep.rendered.text,
+    lang: prep.replyLanguage,
+    closing: prep.closing,
+    stripGreeting: prep.plan?.act !== 'greeting',
+    onEvent: (e) => telemetry.recordGuardrail(e),
+  };
+}
+
+const LANGUAGE_NAMES = { en: 'English', hi: 'Hindi (Devanagari script)', hinglish: 'Hinglish (Roman script)' };
+
+function llmMessages(prep, input, feedback) {
+  const messages = memoryService.buildMessages({
+    history: input.history || [],
+    memory: prep.memory,
+    contextText: prep.rendered.text,
+    query: prep.effectiveQuery,
+  });
+  if (feedback) messages.push({ role: 'user', content: feedback });
+  return messages;
+}
+
+/**
+ * One regeneration with the failure fed back, filtered like the first attempt.
+ * Returns null if it still fails, so the caller uses the deterministic reply.
+ */
+async function regenerateOnce(prep, input, failure) {
+  const lang = prep.replyLanguage;
+  const feedback =
+    failure.reason === 'language'
+      ? `REVISION NEEDED: your draft was not written in ${LANGUAGE_NAMES[lang] || 'English'}. Answer the same question again, entirely in ${LANGUAGE_NAMES[lang] || 'English'}.`
+      : `REVISION NEEDED: your draft stated figures that are not in LIVE DATA (${(failure.violations || []).map((v) => v.raw || v.value).join(', ') || 'unverified'}). Answer again using only figures that appear in LIVE DATA, or none.`;
+  telemetry.recordGuardrail({ action: 'regenerate', reason: failure.reason, violations: failure.violations, language: lang });
+  try {
+    const res = await llmAdapter.complete({
+      systemPrompt: SYSTEM_PROMPT,
+      messages: llmMessages(prep, input, feedback),
+      maxTokens: LLM_MAX_TOKENS,
+      temperature: 0.2,
+      timeoutMs: LLM_TIMEOUT_MS,
+      signal: input.signal,
+    });
+    const out = style.filterText(res.text, filterOptions(prep));
+    if (out.aborted) return null;
+    return { text: out.text, drops: out.drops, res };
+  } catch {
+    return null;
+  }
+}
+
+function guardrailSummary(drops = [], extra = {}) {
+  return {
+    severity: extra.severity || (drops.length ? 'warn' : 'none'),
+    checked: { sentencesDropped: drops.length, ...extra.checked },
+  };
+}
+
 /**
  * Non-streaming turn. Kept for callers that want one JSON blob (tests, scripts, PDF flows).
  */
 async function ask(input = {}) {
   const prep = await prepareTurn(input);
-  const { q, context, rendered, memory, refs, rewriteInfo, groundingMs, startedAt } = prep;
+  const { q, context, rendered, groundingMs, startedAt } = prep;
 
   const deterministicReason = mustUseDeterministic(context);
   const useLlm = llmAdapter.isEnabled() && !deterministicReason;
@@ -598,18 +805,7 @@ async function ask(input = {}) {
   if (useLlm) {
     const cached = await cacheGet(cacheKey);
     if (cached) {
-      const nextMemory = memoryService.updateMemory({
-        memory,
-        context,
-        opportunities: context.opportunities || [],
-        proposals: prep.proposed?.proposals || [],
-      });
-      telemetry.recordTurn({
-        method: 'llm_cached',
-        totalMs: Date.now() - startedAt,
-        groundingMs,
-        cacheHit: true,
-      });
+      telemetry.recordTurn({ method: 'llm_cached', totalMs: Date.now() - startedAt, groundingMs, cacheHit: true });
       return turnEnvelope({
         ...prep,
         answer: cached.answer,
@@ -618,14 +814,14 @@ async function ask(input = {}) {
         model: cached.model,
         guardrail: cached.guardrail,
         cacheHit: true,
-        nextMemory,
+        nextMemory: nextMemoryFor(prep),
         ttftMs: 0,
       });
     }
   }
 
   let answer;
-  let method = 'rule_based';
+  let method = deterministicReason === 'clarify' ? 'clarify' : deterministicReason === 'conversation' ? 'conversation' : 'rule_based';
   let provider = null;
   let model = null;
   let usage = null;
@@ -636,53 +832,42 @@ async function ask(input = {}) {
     try {
       const res = await llmAdapter.complete({
         systemPrompt: SYSTEM_PROMPT,
-        messages: memoryService.buildMessages({
-          history: input.history || [],
-          memory,
-          contextText: rendered.text,
-          query: prep.effectiveQuery,
-        }),
+        messages: llmMessages(prep, input),
         maxTokens: LLM_MAX_TOKENS,
         temperature: 0.2,
         timeoutMs: LLM_TIMEOUT_MS,
         signal: input.signal,
       });
-      guardrail = verifyGrounding(res.text, rendered.text);
-      if (guardrail.severity === 'block') {
-        // Model asserted a number or zone that isn't in the live data — do not ship it.
-        answer = ruleBasedAnswer(q, context);
-        method = 'rule_based_guardrail';
-      } else {
-        answer = res.text;
-        method = 'llm';
-        provider = res.provider;
-        model = res.model;
-        usage = res.usage;
-        ttftMs = res.ttftMs;
+      ({ provider, model, usage, ttftMs } = res);
+      // Checked before anything is shown: drop a bad sentence, or regenerate once if the
+      // reply is wrong from its first sentence. The user only ever sees one reply.
+      let out = style.filterText(res.text, filterOptions(prep));
+      method = 'llm';
+      if (out.aborted) {
+        const again = await regenerateOnce(prep, input, out);
+        out = again ? { text: again.text, drops: again.drops } : null;
+        method = again ? 'llm_regenerated' : 'rule_based_guardrail';
+      }
+      if (out) {
+        answer = out.text;
+        guardrail = guardrailSummary(out.drops);
         await cacheSet(cacheKey, { answer, provider, model, guardrail });
+      } else {
+        telemetry.recordGuardrail({ action: 'deterministic', reason: 'regeneration_failed', language: prep.replyLanguage });
+        answer = deterministicAnswer(prep);
+        guardrail = guardrailSummary([], { severity: 'block' });
       }
     } catch (err) {
-      answer = ruleBasedAnswer(q, context);
+      answer = deterministicAnswer(prep);
       method = 'rule_based_fallback';
       telemetry.recordTurn({ method, error: err.message, groundingMs });
     }
   } else {
-    answer = ruleBasedAnswer(q, context);
-    method = deterministicReason === 'clarify' ? 'clarify' : 'rule_based';
+    answer = deterministicAnswer(prep);
   }
 
-  const summary = await memoryService.maybeSummarize({
-    history: input.history || [],
-    memory,
-    signal: input.signal,
-  });
-  const nextMemory = memoryService.updateMemory({
-    memory,
-    context,
-    summary,
-    opportunities: context.opportunities || [],
-    proposals: prep.proposed?.proposals || [],
-  });
+  const summary = await memoryService.maybeSummarize({ history: input.history || [], memory: prep.memory, signal: input.signal });
+  const nextMemory = nextMemoryFor(prep, summary);
 
   telemetry.recordTurn({
     method,
@@ -695,36 +880,26 @@ async function ask(input = {}) {
     cacheHit: false,
   });
 
-  return turnEnvelope({
-    ...prep,
-    answer,
-    method,
-    provider,
-    model,
-    usage,
-    ttftMs,
-    guardrail,
-    nextMemory,
-  });
+  return turnEnvelope({ ...prep, answer, method, provider, model, usage, ttftMs, guardrail, nextMemory });
 }
 
 /**
  * Streaming turn. Yields, in order:
  *   {type:'status'}   pipeline phase for the UI
  *   {type:'meta'}     everything the UI needs to render cards/actions (before text)
- *   {type:'token'}    real model tokens as they arrive
- *   {type:'guardrail'} only if verification rejected the streamed text
- *   {type:'final'}    complete envelope
+ *   {type:'token'}    verified text, one sentence at a time
+ *   {type:'final'}    complete envelope; its answer is exactly the text that was streamed
  *
- * Tokens are streamed optimistically: verification runs on the finished text, and a violation
- * emits a correction rather than silently shipping an ungrounded number. Violations should be
- * rare, so the common path keeps Groq's sub-100ms first token.
+ * Each sentence is cleaned and checked against LIVE DATA before it is sent. A sentence with an
+ * unverified figure is dropped; if the first sentence fails (wrong figure or wrong language),
+ * nothing has been shown, so the reply is regenerated once — then falls back to the
+ * deterministic reply. There is never a second "verified version" of an answer already shown.
  */
 async function* askStream(input = {}) {
   yield { type: 'status', phase: 'understanding' };
 
   const prep = await prepareTurn(input);
-  const { q, context, rendered, memory, groundingMs, startedAt } = prep;
+  const { q, context, rendered, groundingMs, startedAt } = prep;
 
   if (prep.rewriteInfo.rewritten) {
     yield { type: 'status', phase: 'rewritten', detail: prep.effectiveQuery };
@@ -735,18 +910,8 @@ async function* askStream(input = {}) {
   const useLlm = llmAdapter.isEnabled() && !deterministicReason;
 
   const emitFinal = async ({ answer, method, provider, model, usage, ttftMs, guardrail, cacheHit }) => {
-    const summary = await memoryService.maybeSummarize({
-      history: input.history || [],
-      memory,
-      signal: input.signal,
-    });
-    const nextMemory = memoryService.updateMemory({
-      memory,
-      context,
-      summary,
-      opportunities: context.opportunities || [],
-      proposals: prep.proposed?.proposals || [],
-    });
+    const summary = await memoryService.maybeSummarize({ history: input.history || [], memory: prep.memory, signal: input.signal });
+    const nextMemory = nextMemoryFor(prep, summary);
     telemetry.recordTurn({
       method,
       model,
@@ -760,31 +925,20 @@ async function* askStream(input = {}) {
     return turnEnvelope({ ...prep, answer, method, provider, model, usage, ttftMs, guardrail, cacheHit, nextMemory });
   };
 
-  // Meta first so the UI can paint score cards / zone list while text streams in.
-  const provisional = await (async () => {
-    const nextMemory = memoryService.updateMemory({
-      memory,
-      context,
-      opportunities: context.opportunities || [],
-      proposals: prep.proposed?.proposals || [],
-    });
-    return turnEnvelope({
-      ...prep,
-      answer: '',
-      method: useLlm ? 'llm' : 'rule_based',
-      nextMemory,
-    });
-  })();
-  yield { type: 'meta', payload: provisional };
+  // Meta first so the UI can paint cards / zone list while text streams in.
+  yield {
+    type: 'meta',
+    payload: turnEnvelope({ ...prep, answer: '', method: useLlm ? 'llm' : 'rule_based', nextMemory: nextMemoryFor(prep) }),
+  };
 
   if (!useLlm) {
-    const answer = ruleBasedAnswer(q, context);
+    const answer = deterministicAnswer(prep);
     yield { type: 'token', text: answer };
     yield {
       type: 'final',
       payload: await emitFinal({
         answer,
-        method: deterministicReason === 'clarify' ? 'clarify' : 'rule_based',
+        method: deterministicReason === 'clarify' ? 'clarify' : deterministicReason === 'conversation' ? 'conversation' : 'rule_based',
       }),
     };
     return;
@@ -809,85 +963,93 @@ async function* askStream(input = {}) {
     return;
   }
 
-  let full = '';
+  const filter = new style.ReplyFilter(filterOptions(prep));
+  let shown = '';
+  let buffer = '';
+  let carrySep = '';
+  let failure = null;
   let done = null;
+
+  const feed = function* feed(units) {
+    for (const unit of units) {
+      const r = filter.accept(unit);
+      if (r.action === 'emit') {
+        shown += r.text;
+        yield { type: 'token', text: r.text };
+      } else if (r.action === 'abort') {
+        failure = r;
+        return;
+      }
+    }
+  };
+
   try {
     const stream = llmAdapter.streamChat({
       systemPrompt: SYSTEM_PROMPT,
-      messages: memoryService.buildMessages({
-        history: input.history || [],
-        memory,
-        contextText: rendered.text,
-        query: prep.effectiveQuery,
-      }),
+      messages: llmMessages(prep, input),
       maxTokens: LLM_MAX_TOKENS,
       temperature: 0.2,
       timeoutMs: LLM_TIMEOUT_MS,
       signal: input.signal,
     });
-
     for await (const chunk of stream) {
       if (chunk.type === 'token') {
-        full += chunk.text;
-        yield chunk;
+        buffer += chunk.text;
+        const split = style.takeUnits(buffer, { sep: carrySep });
+        buffer = split.rest;
+        carrySep = split.sep;
+        yield* feed(split.units);
+        if (failure) break;
       } else if (chunk.type === 'done') {
         done = chunk;
       }
     }
+    if (!failure && buffer.trim() && done?.finishReason !== 'length') {
+      yield* feed(style.takeUnits(buffer, { final: true, sep: carrySep }).units);
+    }
   } catch (err) {
-    // Nothing usable streamed — fall back cleanly.
-    if (!full.trim()) {
-      const answer = ruleBasedAnswer(q, context);
+    if (!shown.trim()) {
+      const answer = deterministicAnswer(prep);
       yield { type: 'token', text: answer };
-      yield {
-        type: 'final',
-        payload: await emitFinal({ answer, method: 'rule_based_fallback' }),
-      };
+      yield { type: 'final', payload: await emitFinal({ answer, method: 'rule_based_fallback' }) };
       return;
     }
     yield { type: 'status', phase: 'stream_interrupted' };
   }
 
-  const guardrail = verifyGrounding(full, rendered.text);
-  if (guardrail.severity === 'block') {
-    const grounded = ruleBasedAnswer(q, context);
-    yield {
-      type: 'guardrail',
-      severity: guardrail.severity,
-      message:
-        'Some figures above could not be verified against the live dataset, so here is the verified version:',
-      replacement: grounded,
-      checked: guardrail.checked,
-    };
-    yield {
-      type: 'final',
-      payload: await emitFinal({
-        answer: grounded,
-        method: 'rule_based_guardrail',
-        provider: done?.provider,
-        model: done?.model,
-        usage: done?.usage,
-        ttftMs: done?.ttftMs,
-        guardrail,
-      }),
-    };
-    return;
+  let method = 'llm';
+  let drops = filter.drops;
+  if (failure || !shown.trim()) {
+    // Nothing has reached the user yet — regenerate once, then fall back.
+    const again = await regenerateOnce(prep, input, failure || { reason: 'empty', violations: [] });
+    if (again) {
+      shown = again.text;
+      drops = again.drops;
+      method = 'llm_regenerated';
+    } else {
+      telemetry.recordGuardrail({ action: 'deterministic', reason: failure?.reason || 'empty', language: prep.replyLanguage });
+      shown = deterministicAnswer(prep);
+      method = 'rule_based_guardrail';
+    }
+    yield { type: 'token', text: shown };
+  } else {
+    const tail = filter.finish();
+    if (tail) {
+      shown += tail;
+      yield { type: 'token', text: tail };
+    }
   }
 
-  if (full.trim()) {
-    await cacheSet(cacheKey, {
-      answer: full,
-      provider: done?.provider,
-      model: done?.model,
-      guardrail,
-    });
+  const guardrail = guardrailSummary(drops, method === 'rule_based_guardrail' ? { severity: 'block' } : {});
+  if (method !== 'rule_based_guardrail' && shown.trim()) {
+    await cacheSet(cacheKey, { answer: shown, provider: done?.provider, model: done?.model, guardrail });
   }
 
   yield {
     type: 'final',
     payload: await emitFinal({
-      answer: full,
-      method: 'llm',
+      answer: shown,
+      method,
       provider: done?.provider,
       model: done?.model,
       usage: done?.usage,
@@ -904,4 +1066,5 @@ module.exports = {
   buildMapActions,
   buildFollowUps,
   SYSTEM_PROMPT,
+  prepareTurn,
 };

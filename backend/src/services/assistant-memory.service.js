@@ -249,6 +249,9 @@ function buildMessages({ history = [], memory, contextText, query }) {
     st.sector ? `sector=${st.sector}` : null,
     st.district ? `district=${st.district}` : null,
     st.budgetInr ? `budgetInr=${st.budgetInr}` : null,
+    st.purpose ? `purpose=${st.purpose}` : null,
+    st.sizeSqYd ? `sizeSqYd=${st.sizeSqYd}` : null,
+    st.timeline ? `timeline=${st.timeline}` : null,
     st.risk ? `risk=${st.risk}` : null,
   ].filter(Boolean);
   if (slots.length) memoryBits.push(`Active filters: ${slots.join(', ')}`);
@@ -278,7 +281,10 @@ function buildMessages({ history = [], memory, contextText, query }) {
 }
 
 /** Persist what the next turn needs. Called after an answer is produced. */
-function updateMemory({ memory, context, summary, opportunities = [], proposals = [] }) {
+function updateMemory({ memory, context, summary, opportunities = [], proposals = [], dialogueState = null }) {
+  // Dialogue slots (purpose, size, timeline, what we already asked) come from the dialogue
+  // layer; the data filters below still prefer what grounding resolved this turn.
+  const slots = dialogueState || {};
   const next = {
     ...memory,
     v: MEMORY_VERSION,
@@ -286,12 +292,17 @@ function updateMemory({ memory, context, summary, opportunities = [], proposals 
     lastIntent: context.primaryIntent || memory.lastIntent || null,
     summary: summary ?? memory.summary ?? '',
     state: {
-      sector: context.sector ?? memory.state.sector ?? null,
-      district: context.district ?? memory.state.district ?? null,
-      budgetInr: context.budgetInr ?? memory.state.budgetInr ?? null,
-      risk: context.risk ?? memory.state.risk ?? null,
+      ...memory.state,
+      ...slots,
+      sector: context.sector ?? slots.sector ?? memory.state.sector ?? null,
+      sectorConfirmed: Boolean(slots.sectorConfirmed ?? context.sectorConfirmed ?? memory.state.sectorConfirmed),
+      statewide: Boolean(slots.statewide ?? context.statewide ?? memory.state.statewide),
+      district: context.district ?? slots.district ?? memory.state.district ?? null,
+      budgetInr: context.budgetInr ?? slots.budgetInr ?? memory.state.budgetInr ?? null,
+      risk: context.risk ?? slots.risk ?? memory.state.risk ?? null,
     },
   };
+  delete next.state.searchPlanning;
 
   // Keep the shortlist addressable for "#2" style follow-ups.
   if (opportunities.length) {

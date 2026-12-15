@@ -1,5 +1,6 @@
 /** Public interface translations. Source names and record identifiers retain their original spelling. */
 const en = {
+"copilot.evidence": "View the supporting scores and price evidence",
 "detail.GeneratingLocationIntelligenceBrief": "Generating location intelligence brief…",
 "detail.AiNarrative": "AI narrative",
 "detail.RuleBased": "Rule-based",
@@ -552,6 +553,7 @@ const en = {
 };
 
 const hi = {
+"copilot.evidence": "स्कोर और कीमत के प्रमाण देखें",
 "detail.GeneratingLocationIntelligenceBrief": "जगह की जानकारी तैयार हो रही है।",
 "detail.AiNarrative": "AI से तैयार विवरण",
 "detail.RuleBased": "नियमों से तैयार आकलन",

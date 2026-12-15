@@ -16,6 +16,8 @@
  */
 const GLOSSARY = {
   'circle rate': {
+    termHi: "सर्कल रेट (कलेक्टर रेट)",
+    hl: "Sarkar ka tay kiya hua sabse kam rate, jis par us area mein zameen ki registry ho sakti hai. Ye market rate nahi hai — stamp duty isi par lagti hai.",
     term: 'Circle rate (collector rate)',
     en: 'The minimum price per unit of land the government will officially recognise for a sale in that area.',
     hi: 'सरकार द्वारा तय की गई न्यूनतम कीमत, जिस पर उस इलाके में ज़मीन की रजिस्ट्री हो सकती है।',
@@ -23,6 +25,8 @@ const GLOSSARY = {
     aliases: ['collector rate', 'dc rate', 'government rate', 'sarkari rate'],
   },
   clu: {
+    termHi: "CLU (ज़मीन का उपयोग बदलने की अनुमति)",
+    hl: "Zameen ka use badalne ki sarkari permission, jaise kheti ki zameen par factory banana. Iske bina wahan industrial ya commercial nirmaan legal nahi hai.",
     term: 'CLU — Change of Land Use',
     en: 'Official permission to use a plot for a different purpose than it is currently classified for, such as farming land used for a factory.',
     hi: 'ज़मीन का उपयोग बदलने की सरकारी अनुमति — जैसे खेती की ज़मीन पर फैक्ट्री बनाना।',
@@ -30,6 +34,8 @@ const GLOSSARY = {
     aliases: ['change of land use', 'land use change'],
   },
   eia: {
+    termHi: "EIA (पर्यावरण असर की जाँच)",
+    hl: "Kuch projects se pehle zaroori study jo hawa, paani aur aas-paas ke logon par asar check karti hai. Agar zaroori ho toh approval mein kuch mahine lag sakte hain.",
     term: 'EIA — Environmental Impact Assessment',
     en: 'A study required before certain projects, checking the effect on air, water, land and nearby communities.',
     hi: 'कुछ परियोजनाओं से पहले ज़रूरी अध्ययन, जो हवा, पानी, ज़मीन और आसपास के लोगों पर असर जाँचता है।',
@@ -37,6 +43,8 @@ const GLOSSARY = {
     aliases: ['environmental clearance', 'environment impact'],
   },
   hsiidc: {
+    termHi: "HSIIDC",
+    hl: "Haryana ki sarkari sanstha jo planned industrial estates banati aur allot karti hai. Wahan road, bijli, paani pehle se planned hote hain aur kaagaz usually saaf hote hain.",
     term: 'HSIIDC',
     en: 'Haryana State Industrial and Infrastructure Development Corporation — the state body that develops and allots planned industrial estates.',
     hi: 'हरियाणा राज्य औद्योगिक एवं आधारभूत संरचना विकास निगम — राज्य की संस्था जो नियोजित औद्योगिक क्षेत्र बनाती और आवंटित करती है।',
@@ -44,6 +52,8 @@ const GLOSSARY = {
     aliases: ['hsiidc estate', 'industrial model township'],
   },
   hsvp: {
+    termHi: "HSVP",
+    hl: "Haryana Shahari Vikas Pradhikaran — sheher ke sector plan karne aur plot allot karne wali sanstha.",
     term: 'HSVP',
     en: 'Haryana Shahari Vikas Pradhikaran — the state urban development authority that plans sectors and allots plots.',
     hi: 'हरियाणा शहरी विकास प्राधिकरण — शहरी सेक्टर बनाने और प्लॉट आवंटित करने वाली संस्था।',
@@ -51,6 +61,8 @@ const GLOSSARY = {
     aliases: ['huda'],
   },
   imt: {
+    termHi: "IMT (औद्योगिक मॉडल टाउनशिप)",
+    hl: "Bada planned industrial area jisme suvidhayein pehle se hoti hain, jaise IMT Manesar.",
     term: 'IMT — Industrial Model Township',
     en: 'A large planned industrial area with built-in infrastructure, such as IMT Manesar.',
     hi: 'बड़ा नियोजित औद्योगिक क्षेत्र जिसमें बुनियादी सुविधाएँ पहले से मौजूद होती हैं, जैसे IMT मानेसर।',
@@ -58,6 +70,8 @@ const GLOSSARY = {
     aliases: [],
   },
   'sq yd': {
+    termHi: "वर्ग गज (गज)",
+    hl: "Zameen ka rate aamtaur par isi unit mein bataya jata hai. 1 acre = 4,840 gaj.",
     term: 'Square yard (sq yd / gaj)',
     en: 'The unit land is usually priced in here. One acre is 4,840 sq yd.',
     hi: 'ज़मीन की कीमत आमतौर पर इसी इकाई में बताई जाती है। एक एकड़ = 4,840 वर्ग गज।',
@@ -65,6 +79,8 @@ const GLOSSARY = {
     aliases: ['square yard', 'gaj', 'sqyd', 'per yard'],
   },
   acre: {
+    termHi: "एकड़",
+    hl: "Zameen ka ek unit, 4,840 gaj ke barabar.",
     term: 'Acre',
     en: 'A land area unit equal to 4,840 square yards, about the size of a large sports field.',
     hi: 'ज़मीन के क्षेत्र की इकाई, 4,840 वर्ग गज के बराबर।',
@@ -72,6 +88,8 @@ const GLOSSARY = {
     aliases: ['ekad', 'ekar'],
   },
   'licensed colony': {
+    termHi: "लाइसेंस वाली कॉलोनी",
+    hl: "Private colony jise development ka sarkari license mil chuka hai — bina license wali colony mein legal risk zyada hota hai.",
     term: 'Licensed colony',
     en: 'A private residential or commercial development that has received an official development licence.',
     hi: 'निजी कॉलोनी जिसे विकास का सरकारी लाइसेंस मिल चुका है।',
@@ -79,6 +97,8 @@ const GLOSSARY = {
     aliases: ['licenced colony'],
   },
   'opportunity score': {
+    termHi: "अवसर स्कोर",
+    hl: "Locatium ki 0 se 100 ki rating — location, rate, zoning aur suvidhaon ko milake. Ye sirf options chhantne ke liye hai, khareedne ki salah nahi.",
     term: 'Opportunity score',
     en: 'LOCATIUM\'s 0-100 rating combining location quality, land cost, zoning, utilities and availability.',
     hi: 'LOCATIUM की 0 से 100 की रेटिंग, जो लोकेशन, ज़मीन की कीमत, ज़ोनिंग, सुविधाएँ और उपलब्धता को जोड़ती है।',
@@ -86,6 +106,8 @@ const GLOSSARY = {
     aliases: ['score', 'rating'],
   },
   'environmental suitability': {
+    termHi: "पर्यावरण उपयुक्तता",
+    hl: "Site par environment wali dikkatein kitni kam hain. Zyada number = kam dikkat.",
     term: 'Environmental suitability',
     en: 'How free the site is from environmental constraints. A higher number means fewer problems.',
     hi: 'साइट पर पर्यावरणीय अड़चनें कितनी कम हैं। ज़्यादा अंक = कम दिक्कत।',
@@ -93,6 +115,8 @@ const GLOSSARY = {
     aliases: ['env suitability', 'environmental risk'],
   },
   'stamp duty': {
+    termHi: "स्टांप ड्यूटी",
+    hl: "Registry ke waqt lagne wala sarkari tax — zameen ki keemat ke upar ek asli kharcha.",
     term: 'Stamp duty',
     en: 'A government tax paid when property is registered in your name.',
     hi: 'संपत्ति की रजिस्ट्री के समय चुकाया जाने वाला सरकारी शुल्क।',
@@ -100,6 +124,8 @@ const GLOSSARY = {
     aliases: ['registration charges', 'registry cost'],
   },
   khasra: {
+    termHi: "खसरा नंबर",
+    hl: "Gaon ke land record mein zameen ke tukde ka number, jisse malikana aur seema check hoti hai.",
     term: 'Khasra number',
     en: 'The plot number used in village land records to identify a specific parcel.',
     hi: 'गाँव के भू-अभिलेख में ज़मीन के टुकड़े की पहचान करने वाला नंबर।',
@@ -107,6 +133,8 @@ const GLOSSARY = {
     aliases: ['khasra number', 'khewat'],
   },
   crore: {
+    termHi: "करोड़ / लाख",
+    hl: "1 lakh = 1,00,000 aur 1 crore = 1,00,00,000 (100 lakh).",
     term: 'Crore / lakh',
     en: 'Indian number units: 1 lakh = 100,000 and 1 crore = 10,000,000 (100 lakh).',
     hi: 'भारतीय संख्या इकाइयाँ: 1 लाख = 1,00,000 और 1 करोड़ = 1,00,00,000।',
@@ -114,6 +142,8 @@ const GLOSSARY = {
     aliases: ['lakh', 'lac'],
   },
   freehold: {
+    termHi: "फ्रीहोल्ड / लीजहोल्ड",
+    hl: "Freehold = zameen poori aapki. Leasehold = tay saalon ke liye haq.",
     term: 'Freehold vs leasehold',
     en: 'Freehold means you own the land outright. Leasehold means you hold it for a fixed number of years.',
     hi: 'फ्रीहोल्ड = ज़मीन पूरी तरह आपकी। लीजहोल्ड = तय वर्षों के लिए अधिकार।',
@@ -121,6 +151,8 @@ const GLOSSARY = {
     aliases: ['leasehold'],
   },
   'master plan': {
+    termHi: "मास्टर प्लान",
+    hl: "Sarkari naksha jo batata hai ki sheher ke kis hisse ka aage kya use hoga.",
     term: 'Master plan / development plan',
     en: 'The official map showing what each area of a town is meant to be used for in future.',
     hi: 'सरकारी नक्शा जो बताता है कि शहर के किस हिस्से का भविष्य में क्या उपयोग होगा।',
@@ -128,6 +160,8 @@ const GLOSSARY = {
     aliases: ['development plan', 'controlled area'],
   },
   jamabandi: {
+    termHi: "जमाबंदी",
+    hl: "Gaon ka land record jo batata hai zameen kiske naam darj hai — title check yahin se shuru hota hai.",
     term: 'Jamabandi',
     en: 'The village land-record extract that shows who is recorded as owner or cultivator of a parcel.',
     hi: 'गाँव का भू-अभिलेख जो बताता है कि ज़मीन किसके नाम दर्ज है।',
@@ -135,6 +169,8 @@ const GLOSSARY = {
     aliases: ['jamabandi copy', 'record of rights'],
   },
   mutation: {
+    termHi: "इंतकाल (म्यूटेशन)",
+    hl: "Bikri ya virasat ke baad revenue record mein naye maalik ka naam chadhana.",
     term: 'Mutation (intkal)',
     en: 'The update of revenue records after a sale, inheritance or gift so the new owner’s name appears.',
     hi: 'बिक्री या विरासत के बाद राजस्व रिकॉर्ड में नए मालिक का नाम चढ़ाना।',
@@ -142,6 +178,8 @@ const GLOSSARY = {
     aliases: ['intkal', 'intkaal', 'dakhil kharij'],
   },
   'power of attorney': {
+    termHi: "पावर ऑफ अटॉर्नी सौदा",
+    hl: "Maalik ki jagah kisi aur ko sign karne ka haq — aise saude mein vivaad ka risk zyada hota hai.",
     term: 'Power of attorney sale',
     en: 'Someone is authorised to sign on the owner’s behalf. A common way land is transacted, and a common source of disputes.',
     hi: 'मालिक की ओर से किसी और को हस्ताक्षर का अधिकार — ज़मीन सौदों में आम, विवादों में भी आम।',
@@ -149,6 +187,8 @@ const GLOSSARY = {
     aliases: ['poa', 'gpa', 'attorney sale'],
   },
   'agricultural ceiling': {
+    termHi: "कृषि भूमि सीमा",
+    hl: "Kanoon ke hisaab se ek vyakti ya parivaar kitni kheti ki zameen rakh sakta hai, uski seema.",
     term: 'Agricultural land ceiling',
     en: 'A legal cap on how much farmland one person or family may hold in the state.',
     hi: 'कानून द्वारा एक व्यक्ति या परिवार के पास कितनी कृषि भूमि हो सकती है, इसकी सीमा।',
@@ -156,6 +196,8 @@ const GLOSSARY = {
     aliases: ['land ceiling', 'ceiling act'],
   },
   far: {
+    termHi: "FAR (फ्लोर एरिया रेशियो)",
+    hl: "Plot ke hisaab se kitna floor area bana sakte ho. Zyada FAR = usi zameen par zyada nirmaan.",
     term: 'FAR — Floor Area Ratio',
     en: 'How much floor space you may build compared with the plot area. A higher FAR means more buildable area on the same land.',
     hi: 'प्लॉट के क्षेत्र की तुलना में कितना फर्श क्षेत्र बनाया जा सकता है।',
@@ -163,13 +205,26 @@ const GLOSSARY = {
     aliases: ['floor area ratio', 'fsi'],
   },
   conveyance: {
+    termHi: "कन्वेयंस डीड (बैनामा)",
+    hl: "Registered document jo asal mein malikana haq transfer karta hai.",
     term: 'Conveyance deed',
     en: 'The registered document that actually transfers ownership of the land.',
     hi: 'रजिस्टर्ड दस्तावेज़ जो ज़मीन का मालिकाना हक वास्तव में स्थानांतरित करता है।',
     why: 'An allotment letter or agreement to sell is not the same as conveyance — title is incomplete until this is registered.',
     aliases: ['sale deed', 'conveyance deed'],
   },
+  'price band': {
+    term: 'Price band (p10 / p50 / p90)',
+    termHi: 'कीमत का दायरा',
+    en: 'The range land in an area usually sells within: p10 is the low end, p50 the middle (typical) price, p90 the high end.',
+    hi: 'किसी इलाके में ज़मीन आमतौर पर किस दायरे में बिकती है: p10 निचला भाव, p50 बीच का (आम) भाव, p90 ऊपरी भाव।',
+    hl: 'Area mein zameen aamtaur par kis range mein bikti hai: p10 neeche wala rate, p50 beech ka (aam) rate, p90 upar wala rate.',
+    why: 'Use the middle (p50) for planning; it is today’s range, not a future price.',
+    aliases: ['p10', 'p50', 'p90', 'price range', 'land band'],
+  },
   'plot allotment': {
+    termHi: "प्लॉट आवंटन",
+    hl: "HSIIDC ya HSVP dwara application ya auction se plot dena, unki sharton ke saath.",
     term: 'Plot allotment',
     en: 'HSIIDC or HSVP offering a specific plot, usually by application or auction, subject to their terms.',
     hi: 'HSIIDC या HSVP द्वारा आवेदन या नीलामी से प्लॉट देना, उनकी शर्तों के साथ।',
@@ -254,7 +309,7 @@ function renderGlossary(terms, language = 'en') {
   const lines = ['GLOSSARY (use this wording; do not invent legal definitions):'];
   for (const t of terms.slice(0, 4)) {
     const body = language === 'hi' ? t.hi : t.en;
-    lines.push(`  ${t.term}: ${body} Why it matters: ${t.why}`);
+    lines.push(language === 'hi' ? `  ${t.termHi || t.term}: ${body}` : `  ${t.term}: ${language === 'hinglish' ? t.hl || body : body} (${t.why})`);
   }
   return lines.join('\n');
 }

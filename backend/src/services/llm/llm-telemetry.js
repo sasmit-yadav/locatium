@@ -27,6 +27,7 @@ const state = {
   byMethod: Object.create(null),
   byModel: Object.create(null),
   lastError: null,
+  guardrail: { sentencesDropped: 0, regenerated: 0, deterministic: 0, languageMismatch: 0, last: [] },
 };
 
 function pushSample(arr, value) {
@@ -97,6 +98,27 @@ function recordTurn({
   pushSample(state.groundingMs, groundingMs);
 }
 
+/**
+ * Record a reply-filter event: a sentence dropped for an unverified figure, a regeneration,
+ * a fall back to the deterministic reply, or a reply in the wrong language. The user never
+ * sees these; this is how we find out how often the model drifts from the data.
+ */
+function recordGuardrail({ action, reason, violations = [], language } = {}) {
+  const g = state.guardrail;
+  if (action === 'drop_sentence') g.sentencesDropped += 1;
+  if (action === 'regenerate') g.regenerated += 1;
+  if (action === 'deterministic') g.deterministic += 1;
+  if (reason === 'language') g.languageMismatch += 1;
+  g.last.push({
+    at: new Date().toISOString(),
+    action,
+    reason: reason || null,
+    language: language || null,
+    violations: violations.slice(0, 4).map((v) => ({ type: v.type, value: v.value })),
+  });
+  if (g.last.length > 20) g.last.shift();
+}
+
 function snapshot() {
   const totalCacheLookups = state.cacheHits + state.cacheMisses;
   const completion = summarize(state.completionTokens ? state.totalMs : []);
@@ -138,6 +160,7 @@ function snapshot() {
     byMethod: { ...state.byMethod },
     byModel: { ...state.byModel },
     lastError: state.lastError,
+    guardrail: { ...state.guardrail, last: [...state.guardrail.last] },
   };
 }
 
@@ -159,7 +182,8 @@ function reset() {
   state.byMethod = Object.create(null);
   state.byModel = Object.create(null);
   state.lastError = null;
+  state.guardrail = { sentencesDropped: 0, regenerated: 0, deterministic: 0, languageMismatch: 0, last: [] };
   state.startedAt = new Date().toISOString();
 }
 
-module.exports = { recordTurn, snapshot, reset };
+module.exports = { recordTurn, recordGuardrail, snapshot, reset };

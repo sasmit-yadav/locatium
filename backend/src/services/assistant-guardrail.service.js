@@ -31,6 +31,10 @@ const NAME_STOPWORDS = new Set([
   'clu', 'eia', 'hsiidc', 'hsvp', 'imt', 'gst', 'nhai', 'cpcb', 'lgd', 'inr', 'rs',
 ]);
 
+/** Money/area markers in English, Hinglish and Hindi — "₹15,000", "2 karod", "1,200 वर्ग गज". */
+const MONEY_BEFORE = /rs\.?\s*$|₹\s*$|inr\s*$/i;
+const MONEY_AFTER = /^\s*(\/?\s*(sq|yd|gaj|crore|cr\b|karod|lakh|lac)|\s*(करोड़|लाख|वर्ग|गज|प्रति))/i;
+
 /** Parse numeric tokens, tolerating Indian grouping (1,23,456) and units. */
 function extractNumbers(text) {
   const out = [];
@@ -64,8 +68,28 @@ function allowedNumberSet(contextText) {
       set.add(Math.round((n.value / 1e7) * 100) / 100); // crore form
       set.add(Math.round(n.value / 1e7));
     }
+    for (const spoken of spokenForms(n.value)) set.add(spoken);
   }
   return set;
+}
+
+/**
+ * The roundings a person uses when saying a grounded figure out loud: "about ₹15,000" for
+ * 14,730, "1.5 crore" for 1,47,00,000, "about 1,200 sq yd" for 1,234. Allowing these keeps
+ * the reply human without letting an invented figure through — each is derived from a real one.
+ */
+function spokenForms(value) {
+  const out = [];
+  const v = Math.abs(value);
+  if (!Number.isFinite(v) || v === 0) return out;
+  const sig2 = Number(v.toPrecision(2));
+  out.push(sig2);
+  for (const step of [10, 50, 100, 500, 1000]) {
+    if (v >= step * 5) out.push(Math.round(v / step) * step);
+  }
+  if (v >= 1e5) out.push(Math.round((v / 1e5) * 10) / 10);
+  if (v >= 1e7) out.push(Math.round((v / 1e7) * 10) / 10);
+  return out;
 }
 
 function isAllowedNumber(value, allowed) {
@@ -141,7 +165,7 @@ function verifyGrounding(answer, contextText, { strictNames = true } = {}) {
         value: n.value,
         raw: n.raw,
         // Money/score/distance claims are the dangerous class.
-        money: /rs|₹/i.test(n.before) || /\/?\s*(sq|yd|crore|cr\b|lakh)/i.test(n.after),
+        money: MONEY_BEFORE.test(n.before) || MONEY_AFTER.test(n.after),
       });
     }
   }
@@ -152,7 +176,7 @@ function verifyGrounding(answer, contextText, { strictNames = true } = {}) {
     for (const candidate of extractNameCandidates(text)) {
       if (!ctxNorm.includes(normalizeForMatch(candidate))) {
         // Only treat it as a fabricated site if it reads like one.
-        if (/\b(estate|imt|park|sector|phase|industrial|colony|vihar|nagar|pur|bad|garh)\b/i.test(candidate)) {
+        if (/\b(estate|imt|park|sector|phase|industrial|colony|vihar|nagar|pur|bad|garh|zone|hsiidc|township)\b/i.test(candidate)) {
           names.push(candidate);
           violations.push({ type: 'zone_name', value: candidate });
         }
@@ -181,6 +205,7 @@ function verifyGrounding(answer, contextText, { strictNames = true } = {}) {
 
 module.exports = {
   verifyGrounding,
+  spokenForms,
   extractNumbers,
   extractNameCandidates,
   allowedNumberSet,

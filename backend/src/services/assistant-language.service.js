@@ -52,10 +52,13 @@ const HI_TO_EN = [
   ['लाइसेंस', 'licence'], ['प्रदूषण', 'pollution'], ['पर्यावरण', 'environment'],
   ['फॉर्मूला', 'formula'], ['गणना', 'calculation'],
   ['जोखिम', 'risk'], ['अगला', 'next'], ['कदम', 'step'], ['सस्ता', 'cheaper'],
-  ['महंगा', 'expensive'], ['सुरक्षित', 'safer'], ['रिपोर्ट', 'report'],
+  ['महंगा', 'expensive'], ['महँगा', 'expensive'], ['सस्ते', 'cheaper'], ['दायरा', 'band'],
+  ['तुलना', 'compare'], ['पिन', 'pin'], ['सुरक्षित', 'safer'], ['रिपोर्ट', 'report'],
   ['सेव', 'save'], ['ईमेल', 'email'], ['जमाबंदी', 'jamabandi'],
   ['म्यूटेशन', 'mutation'], ['दस्तावेज', 'documents'], ['चेकलिस्ट', 'checklist'],
 ];
+
+const HI_TO_EN_BY_LENGTH = [...HI_TO_EN].sort((a, b) => b[0].length - a[0].length);
 
 /** Devanagari district names → canonical English (feeds the existing district matcher). */
 const HI_DISTRICTS = [
@@ -77,7 +80,7 @@ const HINGLISH_MARKERS = [
   'yaha', 'yahan', 'waha', 'wahan', 'idhar', 'udhar', 'paas', 'accha', 'acha', 'sasta',
   'mahanga', 'chahiye', 'chaiye', 'karna', 'karne', 'lena', 'lene', 'mein', 'hai', 'hain',
   'nahi', 'nahin', 'kar', 'ke liye', 'ka', 'ki', 'ko', 'se', 'aur', 'ya', 'bhi', 'sab',
-  'thoda', 'zyada', 'jyada', 'kam', 'bada', 'chota', 'wala', 'wali', 'karod', 'crore',
+  'thoda', 'zyada', 'jyada', 'kam', 'bada', 'chota', 'wala', 'wali', 'karod', 'rupay', 'rupaye',
 ];
 
 const DEVANAGARI_DIGITS = { '०': '0', '१': '1', '२': '2', '३': '3', '४': '4', '५': '5', '६': '6', '७': '7', '८': '8', '९': '9' };
@@ -128,7 +131,8 @@ function bridgeToEnglishTokens(text) {
   for (const [hi, en] of HI_DISTRICTS) {
     if (out.includes(hi)) out = out.split(hi).join(` ${en} `);
   }
-  for (const [hi, en] of HI_TO_EN) {
+  // Longest terms first: "दाम" (price) sits inside "गोदाम" (godown).
+  for (const [hi, en] of HI_TO_EN_BY_LENGTH) {
     if (out.includes(hi)) out = out.split(hi).join(` ${en} `);
   }
   out = out.replace(/[०-९]/g, (d) => DEVANAGARI_DIGITS[d] || d);
@@ -141,11 +145,11 @@ function bridgeToEnglishTokens(text) {
 function replyLanguageInstruction(language) {
   switch (language) {
     case 'hi':
-      return 'The user wrote in Hindi (Devanagari). Reply in simple conversational Hindi using Devanagari script. Keep all numbers, ₹ amounts, units (sq yd, acre, km) and proper nouns (district and zone names) in Latin script/numerals so they stay unambiguous.';
+      return 'The user wrote in Hindi. Reply ONLY in simple, everyday Hindi in Devanagari script — every word, including any explanation. Do not use English words or labels; the only Latin text allowed is zone names from LIVE DATA, ₹ amounts and numbers written as Latin digits. Use Hindi units: "वर्ग गज", "किमी", "करोड़", "लाख".';
     case 'hinglish':
-      return 'The user wrote in Hinglish (Hindi-English mix, Roman script). Reply in the same natural Hinglish register — Roman script, everyday mixed vocabulary. Keep all numbers, ₹ amounts, units and place names in English/Latin numerals.';
+      return 'The user wrote in Hinglish (Hindi in Roman script). Reply in the same relaxed Hinglish, Roman script only — no Devanagari. Keep numbers as digits.';
     default:
-      return 'The user wrote in English. Reply in clear, plain English.';
+      return 'The user wrote in English. Reply in clear, plain English — no Hindi.';
   }
 }
 

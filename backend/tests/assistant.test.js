@@ -8,6 +8,44 @@ const {
 } = require('../src/services/assistant-nlu.service');
 const { ruleBasedAnswer, buildMapActions, buildFollowUps } = require('../src/services/assistant.service');
 
+test('budget conversation asks for purpose once, then searches without inventing a selected point', () => {
+  const { planTurn } = require('../src/services/assistant-dialogue.service');
+  const nlu = extractEntities('mere paas 2 crore rupay hai', {}, { lat: null, lng: null });
+  assert.equal(nlu.hasPoint, false);
+  assert.equal(nlu.budgetInr, 20_000_000);
+  const first = planTurn({ query: 'mere paas 2 crore rupay hai', memory: { state: {} } });
+  assert.equal(first.act, 'budget_statement');
+  assert.equal(first.ask, 'purpose');
+  assert.equal(first.state.budgetInr, 20_000_000);
+  // Budget + purpose is enough: search (district optional) instead of interrogating further.
+  const second = planTurn({ query: 'warehouse', memory: { state: { ...first.state, asked: ['purpose'] } } });
+  assert.equal(second.route, 'search');
+  assert.equal(second.state.purpose, 'warehouse');
+  assert.equal(second.state.budgetInr, 20_000_000);
+});
+
+test('Hindi budget turns ask a single useful question and expose no irrelevant actions', async () => {
+  const { ask, askStream } = require('../src/services/assistant.service');
+  const input = { query: 'mere paas 2 crore rupay hai', language: 'hi', lat: null, lng: null };
+  const answer = await ask(input);
+  assert.match(answer.answer, /बजट/);
+  assert.match(answer.answer, /2 करोड़/);
+  assert.doesNotMatch(answer.answer, /This pin|Executive Summary|Breakdown/);
+  assert.equal(answer.scoredLocation, null);
+  assert.deepEqual(answer.mapActions, []);
+  assert.deepEqual(answer.actionProposals, []);
+  // Chips answer the question just asked, in the reply language.
+  assert.equal(answer.followUps.length, 3);
+  assert.ok(answer.followUps.every((chip) => /[ऀ-ॿ]/.test(chip)));
+  assert.equal(answer.session.state.budgetInr, 20_000_000);
+  assert.equal(answer.session.state.sectorConfirmed, false);
+  assert.deepEqual(answer.session.state.asked, ['purpose']);
+  const events = [];
+  for await (const event of askStream(input)) events.push(event);
+  const final = events.find((event) => event.type === 'final');
+  assert.equal(final.payload.answer, answer.answer);
+});
+
 test('NLU handles Hinglish and typos', () => {
   const a = extractEntities('ye jagah industrial ke liye kaisi hai?', {}, { lat: 28.4, lng: 76.9 });
   assert.ok(a.intents.includes('score'));

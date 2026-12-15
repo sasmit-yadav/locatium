@@ -37,8 +37,8 @@ import { downloadInvestorReportById } from '../services/investor';
 
 // Ordered for a first-time visitor: orientation, then budget, then vocabulary, then analysis.
 const GREETING = {
-  en: "Hi — I'm sitting on this Haryana map with you. Never bought land before? Ask in plain words. Type or tap the mic, in English, हिंदी or Hinglish. Click a spot, or say what you want — I'll score it, flag risks, walk next steps, and actually save or email a report when you tap Confirm.",
-  hi: 'नमस्ते — मैं इस हरियाणा नक्शे पर आपके साथ हूँ। पहली बार ज़मीन खरीद रहे हैं? आसान शब्दों में पूछिए — लिखकर या माइक दबाकर, हिंदी, English या Hinglish में। नक्शे पर कोई जगह चुनें या बताएँ क्या चाहिए — मैं स्कोर बताऊँगा, जोखिम दिखाऊँगा, अगले कदम समझाऊँगा, और Confirm दबाने पर रिपोर्ट सेव या ईमेल भी करूँगा।',
+  en: 'Hi! Are you checking a particular plot, or looking for land within a budget?',
+  hi: 'नमस्ते! कोई खास प्लॉट देख रहे हैं, या अपने बजट के हिसाब से ज़मीन ढूँढनी है?',
 };
 const FRESH_START = {
   en: 'Fresh start. What should we look at — a pin on the map, a district shortlist, or land ₹?',
@@ -67,7 +67,9 @@ const STARTER_CHIPS = [
 
 function MethodChip({ method }) {
   const t = useT();
-  if (!method) return null;
+  // Conversational turns (greetings, questions back to the user) need no provenance badge.
+  if (!method || method === 'conversation' || method === 'clarify') return null;
+  const key = method === 'llm_regenerated' ? 'llm' : method;
   const map = {
     llm: 'AI copilot · grounded',
     llm_cached: 'AI copilot · cached',
@@ -79,7 +81,7 @@ function MethodChip({ method }) {
   };
   return (
     <span className="rounded bg-white/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-ds-text-tertiary">
-      {t('copilot.method.' + (Object.hasOwn(map, method) ? method : 'error'))}
+      {t('copilot.method.' + (Object.hasOwn(map, key) ? key : 'error'))}
     </span>
   );
 }
@@ -546,14 +548,18 @@ export function AskLocatiumWidget() {
     };
 
     try {
-      const lat = selectionIsExplicit ? selectedLocation?.lat : view?.lat;
-      const lng = selectionIsExplicit ? selectedLocation?.lng : view?.lng;
+      const lat = selectionIsExplicit ? selectedLocation?.lat : undefined;
+      const lng = selectionIsExplicit ? selectedLocation?.lng : undefined;
 
       await askLocatiumStream(
         {
           query,
           lat,
           lng,
+          // The map centre is sent separately and is never scored unless the user explicitly
+          // asks about "this place" — a budget or a greeting must not produce a site report.
+          viewLat: selectionIsExplicit ? undefined : view?.lat,
+          viewLng: selectionIsExplicit ? undefined : view?.lng,
           sector: session?.state?.sector || 'industrial',
           district: session?.state?.district,
           history,
@@ -581,14 +587,9 @@ export function AskLocatiumWidget() {
             setPhase('');
             patchLast((cur) => ({ text: (cur.text || '') + chunk }));
           },
-          onGuardrail: (g) => {
-            // Streamed text contained a figure we could not verify — show the verified version.
-            patchLast({
-              text: g.replacement,
-              guardrailNote: g.message,
-              method: 'rule_based_guardrail',
-            });
-          },
+          // Replies are verified sentence by sentence on the server before they are sent, so
+          // there is never a second "verified version" to swap in.
+          onGuardrail: () => {},
           onFinal: (final) => {
             if (final.session) setSession(final.session);
             patchLast({
@@ -597,9 +598,9 @@ export function AskLocatiumWidget() {
               disclaimer: final.disclaimer,
               actions: final.mapActions || [],
               proposals: final.actionProposals || [],
-              followUps: final.beginner?.isNew && final.beginner.starters?.length
+              followUps: (final.beginner?.isNew && final.beginner.starters?.length
                 ? final.beginner.starters
-                : final.followUps || [],
+                : final.followUps || []).slice(0, 3),
               followUpLabels: final.beginner?.isNew && final.beginner.starters?.length ? null : final.followUpLabels || null,
               opportunities: final.opportunities || [],
               scoredLocation: final.scoredLocation,
@@ -827,7 +828,12 @@ export function AskLocatiumWidget() {
                   {m.partial ? (
                     <p className="mt-1.5 text-[10px] leading-4 text-ds-text-tertiary">{t('detail.SomeLookupsWereStillRunningAskAgainForTheFullerPicture')}</p>
                   ) : null}
-                  {m.role === 'assistant' ? <ScoreCard scored={m.scoredLocation} /> : null}
+                  {m.role === 'assistant' && m.scoredLocation ? (
+                    <details className="mt-2 text-xs">
+                      <summary className="cursor-pointer font-semibold text-ds-accent">{t('copilot.evidence')}</summary>
+                      <ScoreCard scored={m.scoredLocation} />
+                    </details>
+                  ) : null}
                   {m.role === 'assistant' ? (
                     <OppList opportunities={m.opportunities} onFly={runAction} />
                   ) : null}
@@ -844,7 +850,7 @@ export function AskLocatiumWidget() {
                           </div>
                           <p className="mt-0.5 text-ds-text-secondary">{t.explanation}</p>
                           {t.why ? (
-                            <p className="mt-0.5 text-ds-text-tertiary">Why it matters: {t.why}</p>
+                            <p className="mt-0.5 text-ds-text-tertiary">{t.why}</p>
                           ) : null}
                         </div>
                       ))}
@@ -852,7 +858,7 @@ export function AskLocatiumWidget() {
                   ) : null}
                   {m.actions?.length ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {m.actions.slice(0, 6).map((a) => (
+                      {m.actions.slice(0, 3).map((a) => (
                         <button
                           key={`${a.type}-${a.label}`}
                           type="button"

@@ -262,8 +262,8 @@ function wants(intents, ...keys) {
  */
 async function fetchGroundingContext(input = {}) {
   const session = input.session || {};
-  const lat = Number(input.lat);
-  const lng = Number(input.lng);
+  const lat = input.lat == null || input.lat === '' ? NaN : Number(input.lat);
+  const lng = input.lng == null || input.lng === '' ? NaN : Number(input.lng);
   // The sentence the user just typed wins. A sector/district from the UI context or from
   // carried memory fills what the sentence left out — it must never override what the
   // sentence says, or "best industrial zones in Rewari" keeps answering about whichever
@@ -277,6 +277,16 @@ async function fetchGroundingContext(input = {}) {
     },
     { lat, lng }
   );
+  // The dialogue layer has already decided what this turn is (search / score); its slots are
+  // the truth for this turn, so the sentence-level NLU must not re-route it.
+  if (Array.isArray(input.forceIntents) && input.forceIntents.length) {
+    entities.intents = [...input.forceIntents];
+    entities.primaryIntent = input.forceIntents[0];
+    entities.clarification = { needed: false };
+    if (input.budgetInr) entities.budgetInr = input.budgetInr;
+    if (input.district) entities.district = input.district;
+    if (input.sector) entities.sector = input.sector;
+  }
 
   const context = {
     product: 'LOCATIUM',
@@ -285,6 +295,9 @@ async function fetchGroundingContext(input = {}) {
     intents: entities.intents,
     primaryIntent: entities.primaryIntent,
     sector: entities.sector,
+    sectorConfirmed: entities.sectorConfirmed,
+    searchPlanning: entities.searchPlanning,
+    statewide: entities.statewide,
     district: entities.district,
     budgetInr: entities.budgetInr,
     risk: entities.risk,
@@ -347,11 +360,13 @@ async function fetchGroundingContext(input = {}) {
     );
   }
 
-  const needScore =
+  // A location is only ever scored when the user pointed at it: a pin, or an explicit
+  // "is jagah ka score" about the map centre (decided upstream). Never as a side effect.
+  const needScore = !input.noScore && (
     wants(intents, 'score', 'nearby', 'how_it_works', 'forecast') ||
     (wants(intents, 'diligence') && hasPoint) ||
     (wants(intents, 'land') && !wants(intents, 'opportunities')) ||
-    (wants(intents, 'opportunities') && hasPoint && !district);
+    (wants(intents, 'opportunities') && hasPoint && !district));
 
   if (needScore) {
     if (hasPoint) {
@@ -381,7 +396,8 @@ async function fetchGroundingContext(input = {}) {
       risk: entities.risk || undefined,
       candidateCap: input.candidateCap ?? CONVERSATIONAL_CANDIDATE_CAP,
     };
-    if (budgetInr) {
+    // A plot buyer's budget buys part of a zone; capping the whole zone's cost would exclude everything.
+    if (budgetInr && !input.plotBudget) {
       oppQuery.maxLandCr = Math.max(0.5, Math.round((budgetInr / 1e7) * 10) / 10);
     }
     jobs.push(
@@ -522,7 +538,8 @@ async function fetchGroundingContext(input = {}) {
     context.notes.push('Using the last shortlist from this conversation.');
   }
 
-  if (!context.forecast) {
+  // The price band is shown when asked for (forecast / land questions), not on every score.
+  if (!context.forecast && wants(intents, 'forecast', 'land')) {
     context.forecast = forecastFromScoredLand(context.scoredLocation?.landValue);
   }
 

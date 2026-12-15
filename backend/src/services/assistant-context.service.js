@@ -21,6 +21,7 @@ function inr(n) {
 
 function km(n) {
   if (n == null || !Number.isFinite(Number(n))) return null;
+  if (Number(n) < 0.5) return 'under 0.5km (right next to it)';
   return `${Number(n).toFixed(1)}km`;
 }
 
@@ -76,10 +77,11 @@ function renderScore(s) {
 
   const ins = s.insights;
   if (ins) {
-    if (ins.verdict) out.push(`  verdict: ${ins.verdict}`);
-    if (ins.summary) out.push(`  summary: ${ins.summary}`);
-    if (ins.strengths?.length) out.push(`  strengths: ${ins.strengths.slice(0, 3).join('; ')}`);
-    if (ins.cautions?.length) out.push(`  cautions: ${ins.cautions.slice(0, 3).join('; ')}`);
+    // The narrative memo summary is report prose ("Executive summary…"); it belongs in the
+    // Analysis panel, not in a chat prompt, where the model would copy its tone and labels.
+    if (ins.verdict) out.push(`  rating: ${ins.verdict}`);
+    if (ins.strengths?.length) out.push(`  strengths: ${ins.strengths.slice(0, 2).join('; ')}`);
+    if (ins.cautions?.length) out.push(`  cautions: ${ins.cautions.slice(0, 2).join('; ')}`);
   }
   return out;
 }
@@ -91,7 +93,16 @@ function renderScore(s) {
  * "HSIIDC Gurgaon Zone" polygons), which reads as a duplicate bug and makes "#2" ambiguous.
  * Where names repeat we append a distinguishing detail so each row is identifiable.
  */
-function renderOpportunities(rows, limit) {
+function costBand(b) {
+  if (!b) return null;
+  if (typeof b === 'string') return b;
+  const lo = b.lowPerSqYard;
+  const hi = b.highPerSqYard;
+  if (lo && hi && lo !== hi) return `range Rs ${inr(lo)}-${inr(hi)}/sqyd`;
+  return null;
+}
+
+function renderOpportunities(rows, limit, opts = {}) {
   if (!rows?.length) return [];
   const out = ['RANKED ZONES (only these exist — never invent others):'];
   const nameCounts = new Map();
@@ -104,14 +115,18 @@ function renderOpportunities(rows, limit) {
       `${z.opportunityScore}/100`,
       z.verdict || null,
       z.zoneType || null,
-      z.areaAcres != null ? `${Number(z.areaAcres).toFixed(1)}ac` : null,
+      z.areaAcres != null && !opts.plotBuyer ? `${Number(z.areaAcres).toFixed(1)}ac` : null,
       z.landValue?.estimatedPerSqYardInr
         ? `Rs ${inr(z.landValue.estimatedPerSqYardInr)}/sqyd`
         : null,
-      z.landCostBand || null,
+      costBand(z.landCostBand),
       z.distanceKm != null ? `${km(z.distanceKm)} from pin` : null,
-      z.availability || null,
-      z.utilityReadiness != null ? `utilities ${z.utilityReadiness}` : null,
+      z.availability && z.availability !== 'unknown' ? z.availability : null,
+      z.utilityReadiness != null
+        ? /^low$/i.test(String(z.utilityReadiness))
+          ? 'utilities POOR (power/water lines not nearby yet)'
+          : `utility readiness ${z.utilityReadiness}`
+        : null,
       z.keyRisk ? `risk: ${z.keyRisk}` : null,
     ].filter(Boolean);
 
@@ -247,7 +262,7 @@ function renderContext(context = {}, { tokenBudget = DEFAULT_TOKEN_BUDGET } = {}
   const glossary = context.glossary?.length
     ? [
         'DEFINITIONS ASKED FOR (answer from these, in the user\'s language):',
-        ...context.glossary.slice(0, 3).map((t) => `  ${t.term}: ${t.en} Why: ${t.why}`),
+        ...context.glossary.slice(0, 3).map((t) => `  ${t.term}: ${t.en} (${t.why})`),
       ]
     : [];
 
@@ -257,7 +272,7 @@ function renderContext(context = {}, { tokenBudget = DEFAULT_TOKEN_BUDGET } = {}
     { name: 'howItWorks', lines: howItWorks },
     { name: 'score', lines: renderScore(context.scoredLocation) },
     { name: 'forecast', lines: renderForecast(context.forecast) },
-    { name: 'opportunities', lines: renderOpportunities(context.opportunities, 6) },
+    { name: 'opportunities', lines: renderOpportunities(context.opportunities, 6, { plotBuyer: context.plotBuyer }) },
     { name: 'cheaper', lines: renderCheaper(context.cheaperPicks) },
     { name: 'facilityGap', lines: renderFacilityGap(context.facilityGap) },
     { name: 'diligence', lines: renderDiligence(context.diligence) },
@@ -278,7 +293,7 @@ function renderContext(context = {}, { tokenBudget = DEFAULT_TOKEN_BUDGET } = {}
     if (!section.required && used + cost > tokenBudget) {
       // Try a shrunken shortlist rather than dropping it wholesale.
       if (section.name === 'opportunities') {
-        const small = renderOpportunities(context.opportunities, 3).join('\n');
+        const small = renderOpportunities(context.opportunities, 3, { plotBuyer: context.plotBuyer }).join('\n');
         if (used + approxTokens(small) <= tokenBudget) {
           kept.push(small);
           used += approxTokens(small);

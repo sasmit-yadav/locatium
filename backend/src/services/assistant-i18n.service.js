@@ -47,12 +47,49 @@ const FOLLOW_UP_HI = {
 };
 
 const DISCLAIMER = {
-  en: 'Grounded on live LOCATIUM data — verify on the map and official sources before decisions.',
-  hi: 'LOCATIUM के लाइव डेटा पर आधारित — फ़ैसले से पहले नक्शे और सरकारी स्रोतों पर ज़रूर जाँचें।',
+  en: 'Based on LOCATIUM’s data — please verify with official records before you decide.',
+  hi: 'LOCATIUM के डेटा पर आधारित — फ़ैसले से पहले सरकारी रिकॉर्ड से ज़रूर जाँचें।',
+  hinglish: 'LOCATIUM ke data par based — decide karne se pehle sarkari records se zaroor check karein.',
+};
+
+/** Hinglish button labels; zone names are kept as the data spells them. */
+const ACTION_HINGLISH = {
+  flyTo: { label: 'Map par dikhao' },
+  highlightOpportunities: { label: 'Top options map par dikhao' },
+  openInvestor: { label: 'Land search kholo' },
+  openAnalysis: { label: 'Poori details kholo' },
+  addToPipeline: { label: 'Meri list mein jodo', confirm: 'Ye jagah apni list mein jodein?' },
+  saveSearch: { label: 'Ye search save karo', confirm: 'In filters ko save karein?' },
+  createAlert: { label: 'Badlav par alert do', confirm: 'Milti-julti jagah badalne par email karein?' },
+  generateReport: { label: 'PDF report banao', confirm: 'Is jagah ki PDF report banayein?' },
+  emailReport: { label: 'Report email karo', confirm: 'Ye report aapke email par bhejein?' },
+};
+
+const FOLLOW_UP_HINGLISH = {
+  'What are the risks on #1?': '#1 ke risks kya hain?',
+  'What are the risks here?': 'Yahan risks kya hain?',
+  'Too expensive — show cheaper': 'Bahut mehenga — saste options dikhao',
+  'Walk me through diligence': 'Jaanch ke steps batao',
+  'Add #1 to pipeline': '#1 ko list mein jodo',
+  'Land price band here': 'Yahan land price band',
+  'What is missing nearby — hospitals and schools?': 'Paas mein kya kami hai — hospital aur school?',
+  'Generate a PDF for #1': '#1 ki PDF banao',
+  'Score this site for industry': 'Is jagah ko industry ke liye score karo',
+  'Best industrial in Gurugram under 5 crore': 'Gurugram mein 5 crore ke andar best industrial',
+  'I am new — how does this work?': 'Main naya hoon — ye kaise kaam karta hai?',
+  'What should I do after I like a zone?': 'Koi area pasand aaye toh aage kya karun?',
 };
 
 function localizeAction(action, lang) {
-  if (lang !== 'hi' || !action) return action;
+  if (!action) return action;
+  if (lang === 'hinglish') {
+    const hl = ACTION_HINGLISH[action.type];
+    if (!hl) return action;
+    const name = action.params?.name || action.name;
+    const label = action.type === 'flyTo' && name && !/^(Selected site|Scored location)$/.test(name) ? `${name} map par dikhao` : hl.label;
+    return { ...action, label, confirm: action.confirm ? hl.confirm || action.confirm : action.confirm };
+  }
+  if (lang !== 'hi') return action;
   const hi = ACTION_HI[action.type];
   if (!hi) return action;
   const name = action.params?.name;
@@ -62,15 +99,21 @@ function localizeAction(action, lang) {
 
 /** Adds Hindi display text to a copilot turn without changing what the chips send. */
 function localizeTurn(envelope, lang) {
-  if (!envelope || lang !== 'hi') return envelope;
+  if (!envelope) return envelope;
   const followUps = Array.isArray(envelope.followUps) ? envelope.followUps : [];
+  // The disclaimer is shown once per session; the envelope decides whether it is due.
+  const disclaimer = envelope.disclaimer ? DISCLAIMER[lang] || DISCLAIMER.en : null;
+  if (lang !== 'hi' && lang !== 'hinglish') {
+    return { ...envelope, disclaimer, followUpLabels: followUps };
+  }
+  const chipMap = lang === 'hi' ? FOLLOW_UP_HI : FOLLOW_UP_HINGLISH;
   return {
     ...envelope,
-    disclaimer: DISCLAIMER.hi,
+    disclaimer,
     mapActions: (envelope.mapActions || []).map((a) => localizeAction(a, lang)),
     actionProposals: (envelope.actionProposals || []).map((a) => localizeAction(a, lang)),
-    followUpLabels: followUps.map((f) => FOLLOW_UP_HI[f] || f),
+    followUpLabels: followUps.map((f) => chipMap[f] || f),
   };
 }
 
-module.exports = { localizeTurn, localizeAction, DISCLAIMER, ACTION_HI, FOLLOW_UP_HI };
+module.exports = { localizeTurn, localizeAction, DISCLAIMER, ACTION_HI, ACTION_HINGLISH, FOLLOW_UP_HI, FOLLOW_UP_HINGLISH };
