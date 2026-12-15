@@ -1073,12 +1073,12 @@ export function IntelligencePanel({ collapsed }) {
                 <div className="rounded-lg bg-ds-surface-sunken p-3">
                   <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ds-text-secondary">
                     <CheckCircle2 size={14} className="text-ds-success" />{t('detail.Recommendation')}</div>
-                  <ul className="mt-2 space-y-1 text-xs leading-5 text-slate-200">
+                  <ul className="mt-2 space-y-1 text-xs leading-5 text-ds-text-primary">
                     {zoneAnalysisQuery.data.recommendation.positives.slice(0, 2).map((item) => (
                       <li key={item}>{item}</li>
                     ))}
                     {zoneAnalysisQuery.data.recommendation.cautions.slice(0, 2).map((item) => (
-                      <li key={item} className="text-amber-100">
+                      <li key={item} className="font-medium text-amber-800">
                         {item}
                       </li>
                     ))}
