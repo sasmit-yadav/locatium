@@ -66,6 +66,8 @@ export const useDashboardStore = create((set) => ({
   tileStatus: { loading: false, error: null },
   investorHighlights: null,
   analysisOverlay: null,
+  /** Nearest-facility results drawn on the map: { center, radiusKm, rings, facilities, focusedKey }. */
+  facilityOverlay: null,
   setActiveWorkspace: (activeWorkspace) => set({ activeWorkspace }),
   setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
   /** Opens the inspector on a tab — used by the welcome screen's big buttons. */
@@ -106,6 +108,7 @@ export const useDashboardStore = create((set) => ({
   setApiLatencyMs: (apiLatencyMs) => set({ apiLatencyMs }),
   setInvestorHighlights: (investorHighlights) => set({ investorHighlights }),
   setAnalysisOverlay: (analysisOverlay) => set({ analysisOverlay }),
+  setFacilityOverlay: (facilityOverlay) => set({ facilityOverlay }),
   setSelectedLocation: (selectedLocation) => set({ selectedLocation, selectionIsExplicit: true }),
   setSelectedFeature: (selectedFeature) => set({ selectedFeature }),
   /**

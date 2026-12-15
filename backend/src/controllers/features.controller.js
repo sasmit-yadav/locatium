@@ -2,6 +2,7 @@ const { getPool } = require('../db/pool');
 const { AppError } = require('../middleware/error.middleware');
 const postgisRegistry = require('../config/postgis-registry');
 const layerRegistry = require('../config/layer-registry');
+const { findNearestFacilities } = require('../services/nearest-facilities.service');
 
 const DEFAULT_LIMIT = 50;
 const SEARCH_TABLE_HINTS = [
@@ -538,14 +539,11 @@ async function queryWithinBounds(req, res) {
 
 async function findNearestFacility(req, res) {
   const pool = ensurePool();
-  const { lat, lng, facility_type, max_distance_km = 10 } = req.body;
+  const { lat, lng, facility_type, max_distance_km = 10, per_type } = req.body;
   if (lat == null || lng == null) throw new AppError(400, 'invalid_coordinates', 'lat and lng are required');
   const latNum = parseFloat(lat);
   const lngNum = parseFloat(lng);
   if (Number.isNaN(latNum) || Number.isNaN(lngNum)) throw new AppError(400, 'invalid_coordinates', 'Invalid lat/lng values');
-
-  const maxM = Math.max(10, Math.min(200000, Math.round(Number(max_distance_km) * 1000)));
-  const expandDeg = Math.min(2, Math.max(0.01, maxM / 111320));
 
   const preferredFacilityLayers = [
     'social-infrastructure',
@@ -558,54 +556,28 @@ async function findNearestFacility(req, res) {
       ? [facility_type]
       : preferredFacilityLayers.filter((k) => postgisRegistry.hasLayer(k));
 
-  let best = null;
-
+  const tables = [];
   for (const key of layerKeys) {
-    const tables = postgisRegistry.getTablesForLayer(key);
-    for (const tbl of tables) {
+    for (const tbl of postgisRegistry.getTablesForLayer(key)) {
       const cfg = layerRegistry.getLayerConfig(tbl);
       if (cfg?.geometryType === 'polygon' || cfg?.heavy) continue;
-      const safeTbl = validateTableName(tbl);
-      const sql = `
-        SELECT (to_jsonb(t) - 'geom') as properties,
-               ST_AsGeoJSON(t.geom)::json as geometry,
-               ST_Distance(t.geom::geography, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography) as distance_m
-        FROM ${safeTbl} t
-        WHERE t.geom && ST_Expand(ST_SetSRID(ST_MakePoint($1,$2),4326), $4)
-          AND ST_DWithin(t.geom::geography, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography, $3)
-        ORDER BY distance_m ASC
-        LIMIT 1`;
-      try {
-        const { rows } = await pool.query(sql, [lngNum, latNum, maxM, expandDeg]);
-        if (rows.length > 0) {
-          const r = rows[0];
-          const props = r.properties || {};
-          const geometry = r.geometry || null;
-          const candidate = {
-            id: props.id || props.gid || props.objectid || null,
-            layerId: key,
-            tableId: tbl,
-            type: key,
-            name: formatSearchName(props, tbl),
-            properties: props,
-            geometry,
-            coordinates: geometry?.coordinates || null,
-            distanceKm: +(r.distance_m / 1000).toFixed(3),
-          };
-          if (!best || candidate.distanceKm < best.distanceKm) best = candidate;
-        }
-      } catch (e) {
-        console.error('[features] nearest facility error', e.message || e);
-      }
+      tables.push({
+        layerId: key,
+        tableId: validateTableName(tbl),
+        kind: cfg?.geometryType === 'point' ? 'point' : 'line',
+      });
     }
   }
 
-  if (!best) {
-    res.json({ found: false, message: 'No facility found within specified distance' });
-    return;
-  }
-
-  res.json({ found: true, facility: best });
+  const body = await findNearestFacilities(pool, {
+    lat: latNum,
+    lng: lngNum,
+    maxDistanceKm: max_distance_km,
+    perType: per_type,
+    tables,
+    formatName: formatSearchName,
+  });
+  res.json(body);
 }
 
 async function resolveZoneAnchor(pool, { zoneId, lng, lat }) {

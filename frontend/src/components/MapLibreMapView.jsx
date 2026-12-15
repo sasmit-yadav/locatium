@@ -11,6 +11,7 @@ import {
 } from '../map/operationalLayers';
 import { attachMapDebugHandlers } from '../map/mapDebug';
 import { colors } from '../design-system/tokens';
+import { FACILITY_MARKER_LAYER, clearFacilityOverlay, renderFacilityOverlay } from '../map/facilityOverlay';
 
 const HIGHLIGHT_SOURCE = 'selection-highlight';
 const HIGHLIGHT_FILL = 'selection-highlight-fill';
@@ -81,6 +82,8 @@ export function MapLibreMapView({
   highlightFeature = null,
   investorHighlights = null,
   analysisOverlay = null,
+  facilityOverlay = null,
+  onFacilityClick,
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -91,6 +94,7 @@ export function MapLibreMapView({
   const onCursorChangeRef = useRef(onCursorChange);
   const onTileStatusRef = useRef(onTileStatusChange);
   const onMapReadyRef = useRef(onMapReady);
+  const onFacilityClickRef = useRef(onFacilityClick);
   const basemapIdRef = useRef(basemapId);
   const tileLoadingRef = useRef(false);
   const syncTimerRef = useRef(null);
@@ -123,6 +127,10 @@ export function MapLibreMapView({
   useEffect(() => {
     onMapReadyRef.current = onMapReady;
   }, [onMapReady]);
+
+  useEffect(() => {
+    onFacilityClickRef.current = onFacilityClick;
+  }, [onFacilityClick]);
 
   const emitTileStatus = useCallback((patch) => {
     const cb = onTileStatusRef.current;
@@ -253,6 +261,15 @@ export function MapLibreMapView({
     });
 
     map.on('click', (e) => {
+      // A click on a nearest-facility marker focuses it in the list instead of identifying.
+      if (map.getLayer(FACILITY_MARKER_LAYER)) {
+        const [hit] = map.queryRenderedFeatures(e.point, { layers: [FACILITY_MARKER_LAYER] });
+        if (hit?.properties?.key) {
+          onFacilityClickRef.current?.(hit.properties.key);
+          return;
+        }
+      }
+
       const cb = onIdentifyRef.current;
       if (!cb) return;
 
@@ -574,6 +591,35 @@ export function MapLibreMapView({
 
     return undefined;
   }, [analysisOverlay, styleRevision]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || map._removed || !styleReadyRef.current) return undefined;
+    if (!facilityOverlay?.center) {
+      clearFacilityOverlay(map);
+      return undefined;
+    }
+    renderFacilityOverlay(map, facilityOverlay);
+    return undefined;
+  }, [facilityOverlay, styleRevision]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return undefined;
+    const setPointer = () => {
+      map.getCanvas().style.cursor = 'pointer';
+    };
+    const clearPointer = () => {
+      map.getCanvas().style.cursor = '';
+    };
+    map.on('mouseenter', FACILITY_MARKER_LAYER, setPointer);
+    map.on('mouseleave', FACILITY_MARKER_LAYER, clearPointer);
+    return () => {
+      if (map._removed) return;
+      map.off('mouseenter', FACILITY_MARKER_LAYER, setPointer);
+      map.off('mouseleave', FACILITY_MARKER_LAYER, clearPointer);
+    };
+  }, [styleRevision]);
 
   const highlightCount = investorHighlights?.features?.length || 0;
   const gapCount = analysisOverlay?.features?.length || 0;

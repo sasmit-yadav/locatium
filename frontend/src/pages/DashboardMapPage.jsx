@@ -1,5 +1,5 @@
 import { useT } from '../i18n';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { TopNavigation } from '../layout/TopNavigation';
 import { BottomStatusBar } from '../layout/BottomStatusBar';
@@ -80,6 +80,8 @@ export function DashboardMapPage() {
   const toggleLayer = useDashboardStore((s) => s.toggleLayer);
   const investorHighlights = useDashboardStore((s) => s.investorHighlights);
   const analysisOverlay = useDashboardStore((s) => s.analysisOverlay);
+  const facilityOverlay = useDashboardStore((s) => s.facilityOverlay);
+  const setFacilityOverlay = useDashboardStore((s) => s.setFacilityOverlay);
 
   const [identify, setIdentify] = useState({
     open: false,
@@ -271,6 +273,22 @@ export function DashboardMapPage() {
       ? { lng: selectedLocation.lng, lat: selectedLocation.lat, center: { lng: selectedLocation.lng, lat: selectedLocation.lat } }
       : null);
 
+  // The blue pin on the map: where "nearby facilities" searches from when it exists.
+  const pinLng = highlightFeature?.center?.lng ?? highlightFeature?.lng;
+  const pinLat = highlightFeature?.center?.lat ?? highlightFeature?.lat;
+  const facilityPin = useMemo(
+    () => (typeof pinLng === 'number' && typeof pinLat === 'number' ? { lng: pinLng, lat: pinLat } : null),
+    [pinLng, pinLat]
+  );
+
+  const handleFacilityClick = useCallback(
+    (key) => {
+      const overlay = useDashboardStore.getState().facilityOverlay;
+      if (overlay) setFacilityOverlay({ ...overlay, focusedKey: key });
+    },
+    [setFacilityOverlay]
+  );
+
   return (
     <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-ds-surface-base font-ui text-ds-text-primary">
       <TopNavigation onSearchSelect={handleSearchSelect} />
@@ -294,6 +312,8 @@ export function DashboardMapPage() {
               highlightFeature={highlightFeature}
               investorHighlights={investorHighlights}
               analysisOverlay={analysisOverlay}
+              facilityOverlay={facilityOverlay}
+              onFacilityClick={handleFacilityClick}
             />
           </MapErrorBoundary>
 
@@ -344,17 +364,7 @@ export function DashboardMapPage() {
             open={facilityFinderOpen}
             onClose={() => setFacilityFinderOpen(false)}
             currentView={view}
-            onLocationSelect={(coords) => {
-              if (Array.isArray(coords) && coords.length >= 2) {
-                flyTo({
-                  lng: coords[0],
-                  lat: coords[1],
-                  zoom: 14,
-                  name: 'Nearest facility',
-                  type: 'Facility',
-                });
-              }
-            }}
+            pin={facilityPin}
           />
 
           <ZoneFacilitiesPanel
