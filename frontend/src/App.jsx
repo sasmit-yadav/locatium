@@ -1,3 +1,4 @@
+import { useT } from './i18n';
 import { lazy, Suspense } from 'react';
 import { ServiceGate } from './components/ServiceGate';
 
@@ -18,6 +19,7 @@ const EmbedZonePage = lazy(() =>
 );
 
 export default function App() {
+  const t = useT();
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   // Static pages that must work even when the API is down: no ServiceGate.
   if (path === '/terms' || path === '/privacy') {
@@ -38,7 +40,7 @@ export default function App() {
   const embedMatch = window.location.pathname.match(/^\/embed\/(.+?)\/?$/);
   return (
     <ServiceGate>
-      <Suspense fallback={<div className="grid min-h-screen place-items-center bg-ds-surface-base text-sm text-ds-text-secondary">Loading LOCATIUM…</div>}>
+      <Suspense fallback={<div className="grid min-h-screen place-items-center bg-ds-surface-base text-sm text-ds-text-secondary">{t('app.opening')}</div>}>
         {embedMatch ? (
           <EmbedZonePage zoneId={decodeURIComponent(embedMatch[1])} />
         ) : portfolioMatch ? (

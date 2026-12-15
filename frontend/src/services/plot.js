@@ -1,9 +1,10 @@
+import { apiError } from './api-error';
 import { getMapsApiOrigin } from '../config/api';
 import { authFetch } from './auth';
 
 async function json(res, fallback) {
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || body.message || fallback);
+  if (!res.ok) throw apiError(body, res.status, fallback);
   return body;
 }
 
@@ -24,7 +25,7 @@ export async function downloadPlotReport({ lat, lng, sector, lang, place, ...sce
   const res = await authFetch(`${getMapsApiOrigin()}/api/analysis/plot-report?${params}`);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Report failed (${res.status})`);
+    throw apiError(body, res.status, `Report failed (${res.status})`);
   }
   const blob = await res.blob();
   const match = (res.headers.get('content-disposition') || '').match(/filename="?([^";]+)"?/i);

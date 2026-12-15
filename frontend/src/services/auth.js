@@ -1,3 +1,4 @@
+import { apiError } from './api-error';
 import { create } from 'zustand';
 import { getMapsApiOrigin } from '../config/api';
 
@@ -78,7 +79,7 @@ async function postJson(path, body, { auth = false } = {}) {
   const res = await fetch(api(path), { method: 'POST', headers, body: JSON.stringify(body || {}) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(json.error || json.message || `Request failed (${res.status})`);
+    const err = apiError(json, res.status, `Request failed (${res.status})`);
     err.status = res.status;
     throw err;
   }
@@ -229,7 +230,7 @@ async function authJson(path, { method = 'POST', body } = {}) {
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json.error || json.message || `Request failed (${res.status})`);
+    throw apiError(json, res.status, `Request failed (${res.status})`);
   }
   return json;
 }
@@ -254,7 +255,7 @@ export async function getProfile() {
   const res = await authFetch(api('/profile'));
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json.error || json.message || `Failed to load profile (${res.status})`);
+    throw apiError(json, res.status, `Failed to load profile (${res.status})`);
   }
   useAuthStore.getState().setUser(json);
   return json;
@@ -268,7 +269,7 @@ export async function updateProfile({ displayName }) {
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json.error || json.message || `Failed to update profile (${res.status})`);
+    throw apiError(json, res.status, `Failed to update profile (${res.status})`);
   }
   useAuthStore.getState().setUser(json);
   return json;

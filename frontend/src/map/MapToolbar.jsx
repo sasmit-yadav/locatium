@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { useState } from 'react';
 import {
   Check,
@@ -20,6 +21,7 @@ import { MapControlCluster } from '../components/ui/MapControlCluster';
 import { BASEMAPS } from '../config/basemaps';
 
 export function MapToolbar() {
+  const t = useT();
   const map = useDashboardStore((s) => s.mapInstance);
   const view = useDashboardStore((s) => s.view);
   const visibility = useDashboardStore((s) => s.visibility);
@@ -94,17 +96,17 @@ export function MapToolbar() {
   return (
     <>
       <MapControlCluster position="top-right" orientation="vertical" clip={false} className="pointer-events-auto">
-        <IconButton icon={Layers} tooltip="Layers" onClick={openLayers} />
+        <IconButton icon={Layers} tooltip={t('map.Layers')} onClick={openLayers} />
         <IconButton
           icon={MessageCircle}
-          tooltip="Ask LOCATIUM"
+          tooltip={t('map.AskLOCATIUM')}
           onClick={() => window.dispatchEvent(new CustomEvent('locatium:open-assistant'))}
         />
-        <IconButton icon={Navigation} tooltip="Find nearest facility" onClick={() => window.dispatchEvent(new CustomEvent('locatium:open-facility-finder'))} />
+        <IconButton icon={Navigation} tooltip={t('map.Findnearestfacility')} onClick={() => window.dispatchEvent(new CustomEvent('locatium:open-facility-finder'))} />
         <div className="relative">
           <IconButton
             icon={MapIcon}
-            tooltip="Basemap"
+            tooltip={t('map.Basemap')}
             active={basemapOpen}
             onClick={() => setBasemapOpen((v) => !v)}
           />
@@ -131,30 +133,30 @@ export function MapToolbar() {
         </div>
         <IconButton
           icon={copied ? Check : Share2}
-          tooltip={copied ? 'Link copied' : 'Share view'}
+          tooltip={copied ? t('detail.LinkCopied') : t('detail.ShareView')}
           active={copied}
           onClick={handleShareView}
         />
         <IconButton
           icon={embedded ? Check : Code2}
-          tooltip={embedded ? 'Embed code copied' : 'Copy embed code'}
+          tooltip={embedded ? t('detail.EmbedCodeCopied') : t('detail.CopyEmbedCode')}
           active={embedded}
           onClick={handleEmbedView}
         />
       </MapControlCluster>
 
       <MapControlCluster position="bottom-right" orientation="vertical" className="pointer-events-auto mb-ds-5">
-        <IconButton icon={Plus} tooltip="Zoom in" onClick={() => map?.zoomIn()} />
-        <IconButton icon={Minus} tooltip="Zoom out" onClick={() => map?.zoomOut()} />
-        <IconButton icon={Compass} tooltip="Reset north" onClick={() => map?.resetNorthPitch()} />
+        <IconButton icon={Plus} tooltip={t('map.Zoomin')} onClick={() => map?.zoomIn()} />
+        <IconButton icon={Minus} tooltip={t('map.Zoomout')} onClick={() => map?.zoomOut()} />
+        <IconButton icon={Compass} tooltip={t('map.Resetnorth')} onClick={() => map?.resetNorthPitch()} />
         <IconButton
           icon={Expand}
-          tooltip="Fit Haryana"
+          tooltip={t('map.FitHaryana')}
           onClick={() => map?.fitBounds([[74.0, 27.35], [77.85, 31.05]], { padding: 40 })}
         />
         <IconButton
           icon={Maximize2}
-          tooltip="Fullscreen"
+          tooltip={t('map.Fullscreen')}
           onClick={() => map?.getContainer()?.requestFullscreen?.()}
         />
       </MapControlCluster>

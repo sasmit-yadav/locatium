@@ -1,8 +1,9 @@
+import { LanguageControl } from '../ui/LanguageControl';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Hexagon, Map, MapPin, MessageCircle, Search } from 'lucide-react';
+import { ArrowRight, Map, MapPin, MessageCircle, Search } from 'lucide-react';
 import { useDashboardStore } from '../../stores/useDashboardStore';
-import { useLangStore, useT } from '../../i18n';
+import { useT } from '../../i18n';
 import { usePrefersReducedMotion } from '../../design-system/usePrefersReducedMotion';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 
@@ -38,8 +39,6 @@ function Choice({ icon: Icon, title, blurb, onClick, primary = false, buttonRef 
  */
 export function WelcomeScreen() {
   const t = useT();
-  const lang = useLangStore((s) => s.lang);
-  const setLang = useLangStore((s) => s.setLang);
   const open = useDashboardStore((s) => s.welcomeOpen);
   const setWelcomeOpen = useDashboardStore((s) => s.setWelcomeOpen);
   const openInspector = useDashboardStore((s) => s.openInspector);
@@ -95,19 +94,12 @@ export function WelcomeScreen() {
             exit={{ y: 16, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
           >
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-ds-text-primary">
-                <Hexagon size={20} className="text-ds-accent" aria-hidden />
+                <img src="/favicon.svg" width="32" height="24" alt="" />
                 <span className="text-sm font-bold tracking-wide">LOCATIUM</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}
-                className="rounded-full border border-ds-border px-3 py-1.5 text-xs font-semibold text-ds-text-primary hover:border-ds-accent"
-                aria-label={t('nav.languageTitle')}
-              >
-                {t('nav.language')}
-              </button>
+              <LanguageControl />
             </div>
             <div className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-ds-accent">{t('welcome.kicker')}</div>
             <h1 id="welcome-title" className="mt-1 text-2xl font-black leading-tight text-ds-text-primary sm:text-3xl">

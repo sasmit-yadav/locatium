@@ -72,10 +72,10 @@ export function AccountDialog() {
         window.location.reload();
         return;
       }
-      const res = await forgotPassword({ email });
-      setNotice(res.message || t('account.resetSent'));
+      await forgotPassword({ email });
+      setNotice(t('account.resetSent'));
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -88,7 +88,8 @@ export function AccountDialog() {
 
   return (
     <Modal title={title} onClose={() => setOpen(false)} size="sm">
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onInvalidCapture={(event) => event.target.setCustomValidity(t('account.invalidField'))}
+            onInputCapture={(event) => event.target.setCustomValidity?.('')} onSubmit={handleSubmit} className="space-y-3">
         {mode === 'signup' ? (
           <p className="text-xs leading-relaxed text-ds-text-secondary">{t('account.signupBlurb')}</p>
         ) : null}
@@ -160,7 +161,7 @@ export function AccountDialog() {
           </label>
         ) : null}
 
-        {error ? <div className="rounded-lg border border-red-400/40 bg-red-500/10 p-2 text-xs text-red-300">{error}</div> : null}
+        {error ? <div className="rounded-lg border border-red-400/40 bg-red-500/10 p-2 text-xs text-red-300">{typeof error === 'string' ? error : error.message}</div> : null}
         {notice ? <div className="rounded-lg border border-ds-border-subtle bg-ds-surface-sunken p-2 text-xs text-ds-success">{notice}</div> : null}
 
         <button type="submit" className={primaryButton} disabled={busy || (mode === 'signup' && !registrationOpen)}>

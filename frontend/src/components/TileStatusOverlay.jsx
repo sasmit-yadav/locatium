@@ -1,4 +1,6 @@
+import { useT } from '../i18n';
 export function TileStatusOverlay({ loading, error, onDismissError }) {
+  const t = useT();
   if (!loading && !error) return null;
 
   return (
@@ -23,8 +25,7 @@ export function TileStatusOverlay({ loading, error, onDismissError }) {
           role="alert"
         >
           <span className="min-w-0 flex-1 leading-relaxed">
-            <strong className="font-medium text-ds-text-primary">Tile load issue. </strong>
-            {error}
+            {t('map.Backgroundmapunavailable.Checkyourconnectionorchooseanothermap.')}
           </span>
           {onDismissError ? (
             <button
@@ -32,7 +33,7 @@ export function TileStatusOverlay({ loading, error, onDismissError }) {
               onClick={onDismissError}
               className="shrink-0 rounded-ds-sm px-ds-2 py-0.5 text-ds-caption text-ds-warning transition hover:bg-ds-surface-raised focus-visible:outline-none focus-visible:shadow-ds-focus"
             >
-              Dismiss
+              {t('map.Dismiss')}
             </button>
           ) : null}
         </div>

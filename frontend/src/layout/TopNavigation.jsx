@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, Check, Hexagon, Home, Languages, Moon, Sun, UserCircle } from 'lucide-react';
+import { Bell, ChevronDown, Check, Home, Languages, Moon, Sun, UserCircle } from 'lucide-react';
 import { useLangStore, useT } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -10,15 +10,15 @@ import { getProfile, openAccountDialog, useAuthStore } from '../services/auth';
 import { listNotifications } from '../services/portal';
 
 const WORKSPACES = [
-  { id: 'explore', label: 'Explore' },
-  { id: 'analysis', label: 'Analysis' },
-  { id: 'ai', label: 'AI Insights' },
-  { id: 'reports', label: 'Reports' },
-  { id: 'data', label: 'Data Management' },
-  { id: 'collaboration', label: 'Collaboration' },
+  { id: 'explore', label: 'settings.Explore' },
+  { id: 'analysis', label: 'settings.Analysis' },
+  { id: 'ai', label: 'settings.AiInsights' },
+  { id: 'reports', label: 'settings.Reports' },
+  { id: 'data', label: 'settings.DataManagement' },
+  { id: 'collaboration', label: 'settings.Collaboration' },
   // Admin-only. The rail and AdminPanel were already built against an `admin` workspace,
   // but nothing could ever select it, so the whole console was unreachable.
-  { id: 'admin', label: 'Admin console', adminOnly: true },
+  { id: 'admin', label: 'settings.AdminConsole', adminOnly: true },
 ];
 
 export function TopNavigation({ onSearchSelect }) {
@@ -70,7 +70,7 @@ export function TopNavigation({ onSearchSelect }) {
   // Hiding the entry is a courtesy, not the control: every /api/admin route independently
   // requires the admin role, so a non-admin who forces the workspace still gets 403s.
   const workspaces = WORKSPACES.filter((ws) => !ws.adminOnly || isAdmin);
-  const activeLabel = WORKSPACES.find((w) => w.id === activeWorkspace)?.label || 'Explore';
+  const activeLabel = WORKSPACES.find((w) => w.id === activeWorkspace)?.label || t('settings.Explore');
   const isDarkBasemap = basemapId === 'dark' || basemapId === 'satellite' || basemapId === 'terrain';
 
   return (
@@ -86,7 +86,7 @@ export function TopNavigation({ onSearchSelect }) {
           aria-label={t('nav.home')}
           title={t('nav.home')}
         >
-          <Hexagon size={layout.iconButtonGlyph} className="text-ds-accent" strokeWidth={1.75} aria-hidden />
+          <img src="/favicon.svg" width="32" height="24" alt="" />
           <span className="hidden text-ds-title text-ds-text-primary lg:inline">LOCATIUM</span>
         </button>
 
@@ -99,7 +99,7 @@ export function TopNavigation({ onSearchSelect }) {
             onClick={() => setDropdownOpen(!dropdownOpen)}
             className="flex h-8 items-center gap-ds-2 rounded-ds-sm border border-ds-border bg-ds-surface-sunken px-ds-3 text-ds-body-med text-ds-text-primary transition-colors duration-ds-fast ease-ds hover:bg-ds-accent-subtle focus-visible:outline-none focus-visible:shadow-ds-focus"
           >
-            {activeLabel}
+            {t(activeLabel)}
             <ChevronDown size={layout.iconInline} className={`text-ds-text-secondary transition ${dropdownOpen ? 'rotate-180' : ''}`} />
           </button>
 
@@ -118,7 +118,7 @@ export function TopNavigation({ onSearchSelect }) {
                   }}
                   className="flex w-full items-center justify-between px-ds-3 py-ds-2 text-left text-ds-body text-ds-text-primary hover:bg-ds-surface-sunken"
                 >
-                  {ws.label}
+                  {t(ws.label)}
                   {activeWorkspace === ws.id ? <Check size={layout.iconInline} className="text-ds-accent" /> : null}
                 </button>
               ))}
@@ -145,25 +145,23 @@ export function TopNavigation({ onSearchSelect }) {
         <IconButton
           className="hidden sm:inline-grid"
           icon={isDarkBasemap ? Sun : Moon}
-          tooltip={isDarkBasemap ? 'Switch to light basemap' : 'Switch to dark basemap'}
+          tooltip={isDarkBasemap ? t('settings.SwitchToLightBasemap') : t('settings.SwitchToDarkBasemap')}
           active={isDarkBasemap}
           onClick={() => setBasemapId(isDarkBasemap ? 'light' : 'dark')}
         />
         <div className="relative" ref={notesRef}>
           <IconButton
             icon={Bell}
-            tooltip="Reports and alerts"
+            tooltip={t('settings.ReportsAndAlerts')}
             active={notesOpen}
             onClick={() => setNotesOpen((open) => !open)}
           />
           {notesOpen ? (
             <div className="absolute -right-12 top-[calc(100%+4px)] z-ds-dropdown w-80 max-w-[calc(100vw-2rem)] sm:right-0 overflow-hidden rounded-ds-md border border-ds-border bg-ds-surface-raised shadow-ds-md">
-              <div className="border-b border-ds-border-subtle px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-ds-text-secondary">
-                Notifications
-              </div>
+              <div className="border-b border-ds-border-subtle px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.Notifications')}</div>
               <div className="max-h-80 overflow-y-auto">
                 {(notificationsQuery.data || []).length === 0 ? (
-                  <p className="px-3 py-4 text-xs text-ds-text-secondary">No reports or alerts yet. Generate a PDF or save a search to see activity here.</p>
+                  <p className="px-3 py-4 text-xs text-ds-text-secondary">{t('settings.NoReportsOrAlertsYetGenerateAPdfOrSaveASearchToSeeActivityHere')}</p>
                 ) : (
                   (notificationsQuery.data || []).map((item) => (
                     <button

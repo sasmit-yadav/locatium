@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { TopNavigation } from '../layout/TopNavigation';
@@ -58,6 +59,7 @@ function findAttribute(layers, fields, preferredLayerId) {
 }
 
 export function DashboardMapPage() {
+  const t = useT();
   const basemapId = useDashboardStore((s) => s.basemapId);
   const visibility = useDashboardStore((s) => s.visibility);
   const goToRequest = useDashboardStore((s) => s.goToRequest);
@@ -311,12 +313,12 @@ export function DashboardMapPage() {
             <div className="pointer-events-auto absolute left-ds-4 top-ds-4 z-ds-map-controls flex gap-ds-1 rounded-ds-md border border-ds-border bg-ds-surface-raised p-ds-1 shadow-ds-sm">
               <IconButton
                 icon={leftCollapsed ? PanelLeftOpen : PanelLeftClose}
-                tooltip={leftCollapsed ? 'Show left panel' : 'Hide left panel'}
+                tooltip={leftCollapsed ? t('detail.ShowLeftPanel') : t('detail.HideLeftPanel')}
                 onClick={toggleLeft}
               />
               <IconButton
                 icon={rightCollapsed ? PanelRightOpen : PanelRightClose}
-                tooltip={rightCollapsed ? 'Show inspector' : 'Hide inspector'}
+                tooltip={rightCollapsed ? t('detail.ShowInspector') : t('detail.HideInspector')}
                 onClick={toggleRight}
               />
             </div>

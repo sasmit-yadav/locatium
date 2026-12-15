@@ -1,10 +1,11 @@
+import { apiError } from './api-error';
 import { getMapsApiOrigin } from '../config/api';
 import { authFetch } from './auth';
 
 async function parseJsonResponse(res, fallbackMessage) {
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json.error || json.message || `${fallbackMessage} (${res.status})`);
+    throw apiError(json, res.status, `${fallbackMessage} (${res.status})`);
   }
   return json;
 }

@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { useState } from 'react';
 import { DATA_LAYERS } from '../config/layers';
 import { colors } from '../design-system/tokens';
@@ -47,6 +48,7 @@ function LegendSwatch({ color, shape = 'line' }) {
 }
 
 export function MapLegend({ visibility, identifyOpen = false, panelOpen = false }) {
+  const t = useT();
   const [collapsed, setCollapsed] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches
   );
@@ -75,13 +77,13 @@ export function MapLegend({ visibility, identifyOpen = false, panelOpen = false 
           aria-expanded={!collapsed}
         >
           <span>
-            <span className="text-ds-caption uppercase tracking-wide text-ds-text-tertiary">Legend</span>
+            <span className="text-ds-caption uppercase tracking-wide text-ds-text-tertiary">{t('legend.title')}</span>
             <span className="mt-0.5 block text-ds-body-med text-ds-text-primary">
-              {visibleLayers.length} active {visibleLayers.length === 1 ? 'layer' : 'layers'}
+              {visibleLayers.length} {t('legend.active')}
             </span>
           </span>
           <span className="shrink-0 text-ds-caption text-ds-text-secondary sm:hidden">
-            {collapsed ? 'Show' : 'Hide'}
+            {collapsed ? t('map.Show') : t('map.Hide')}
           </span>
         </button>
 
@@ -106,7 +108,7 @@ export function MapLegend({ visibility, identifyOpen = false, panelOpen = false 
               </section>
             ))}
             <p className="mt-ds-2 border-t border-ds-border-subtle pt-ds-2 text-ds-caption leading-relaxed text-ds-text-tertiary">
-              Full symbology for every sub-layer in active categories. z = minimum map zoom.
+              {t('legend.sourceLanguage')}
             </p>
           </div>
         ) : null}

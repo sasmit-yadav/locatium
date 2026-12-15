@@ -1,3 +1,4 @@
+import { useSessionState } from '../hooks/useSessionState';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -161,6 +162,7 @@ export function InvestorPublicSection({
   selectedLocation,
   expandedZoneId,
   setExpandedZoneId,
+  coverage,
   compareIds,
   onFlyToZone,
   onDeepAnalysis,
@@ -202,9 +204,9 @@ export function InvestorPublicSection({
     title: t(`inv.budget.${key}`),
     blurb: t(`inv.budget.${key}.blurb`),
   }));
-  const [step, setStep] = useState(1);
-  const [started, setStarted] = useState(Boolean(opportunities.length));
-  const [showPro, setShowPro] = useState(false);
+  const [step, setStep] = useSessionState('locatium.investor.step', 1);
+  const [started, setStarted] = useSessionState('locatium.investor.started', false);
+  const [showPro, setShowPro] = useSessionState('locatium.investor.tools', false);
   const [showPricingHelp, setShowPricingHelp] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -399,9 +401,9 @@ export function InvestorPublicSection({
         {expandedZoneId === zone.id ? (
           <div className="mt-2 space-y-2 rounded-lg bg-ds-surface-raised p-2 text-[11px] text-ds-text-secondary">
             <div className="grid grid-cols-3 gap-2">
-              <span>Infrastructure {zone.components?.infrastructure ?? '—'}</span>
-              <span>Access {zone.components?.accessibility ?? '—'}</span>
-              <span>Use fit {zone.components?.zoneTypeMatch ?? '—'}</span>
+              <span>{t('ui.Infrastructure')} {zone.components?.infrastructure ?? '—'}</span>
+              <span>{t('ui.Access')} {zone.components?.accessibility ?? '—'}</span>
+              <span>{t('ui.UseFit')} {zone.components?.zoneTypeMatch ?? '—'}</span>
             </div>
             {(zone.opportunityBreakdown || []).slice(0, 4).map((row) => (
               <div key={row.key || row.label} className="flex justify-between gap-2">
@@ -617,6 +619,7 @@ export function InvestorPublicSection({
             </button>
           </div>
 
+          {coverage?.truncated ? <p role="status" className="text-xs leading-5 text-ds-warning">{t('ui.PartialCoverage', { count: coverage.candidatesScored })}</p> : null}
           {mapHighlightCount > 0 ? (
             <div className="rounded-lg border border-ds-accent/25 bg-ds-accent-subtle px-3 py-2 text-[11px] leading-5 text-ds-accent-text">
               <MapPinned size={13} className="mr-1 inline" />
@@ -738,7 +741,7 @@ export function InvestorPublicSection({
               type="text"
               value={saveSearchName}
               onChange={(e) => setSaveSearchName(e.target.value)}
-              placeholder="Name this search (optional)"
+              placeholder={t('ui.NameThisSearchOptional')}
               className="h-9 min-w-0 flex-1 rounded-lg border border-ds-border-subtle bg-ds-surface-sunken px-3 text-xs"
             />
             <button
@@ -746,8 +749,7 @@ export function InvestorPublicSection({
               onClick={onSaveSearch}
               className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-ds-border-subtle px-3 text-xs font-semibold hover:border-ds-accent"
             >
-              <Search size={13} /> Save search
-            </button>
+              <Search size={13} />{t('ui.SaveSearch')}</button>
           </div>
           {saveSearchMsg ? <div className="text-xs text-ds-text-secondary">{saveSearchMsg}</div> : null}
 
@@ -756,7 +758,7 @@ export function InvestorPublicSection({
             onClick={() => setShowPro((v) => !v)}
             className="text-[11px] font-semibold text-ds-accent"
           >
-            {showPro ? 'Hide pro tools' : 'Show pro tools · pipeline, advanced filters, export'}
+            {showPro ? t('ui.HideProTools') : t('ui.ShowProTools')}
           </button>
         </div>
       ) : null}
@@ -764,33 +766,31 @@ export function InvestorPublicSection({
       {/* Pro tools (advanced) */}
       {showPro ? (
         <div className="mt-4 space-y-3 border-t border-ds-border-subtle pt-4">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ds-text-tertiary">Pro filters</div>
+          <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ds-text-tertiary">{t('ui.ProFilters')}</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <SelectField
-              label="Environmental risk"
-              hint="How strict to be about flood/forest/air constraints"
+              label={t('ui.EnvironmentalRisk')}
+              hint={t('ui.HowStrictToBeAboutFloodForestAirConstraints')}
               value={filters.risk}
               onChange={(value) => updateFilter('risk', value)}
               options={[
-                { value: 'low', label: 'Low · safer sites' },
-                { value: 'medium', label: 'Medium · balanced' },
-                { value: 'high', label: 'High · allow risk' },
+                { value: 'low', label: t('ui.LowSaferSites') },
+                { value: 'medium', label: t('ui.MediumBalanced') },
+                { value: 'high', label: t('ui.HighAllowRisk') },
               ]}
             />
             <SelectField
-              label="Ownership"
+              label={t('ui.Ownership')}
               value={filters.zoneType}
               onChange={(value) => updateFilter('zoneType', value)}
               options={[
-                { value: '', label: 'Any ownership' },
-                { value: 'government', label: 'Govt (HSIIDC / HSVP)' },
-                { value: 'private', label: 'Private (licensed)' },
-                { value: 'cooperative', label: 'Cooperative' },
+                { value: '', label: t('ui.AnyOwnership') },
+                { value: 'government', label: t('ui.GovtHsiidcHsvp') },
+                { value: 'private', label: t('ui.PrivateLicensed') },
+                { value: 'cooperative', label: t('ui.Cooperative') },
               ]}
             />
-            <label className="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ds-text-secondary">
-              Near map center
-              <button
+            <label className="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ds-text-secondary">{t('ui.NearMapCenter')}<button
                 type="button"
                 onClick={() => updateFilter('nearMe', !filters.nearMe)}
                 className={`flex h-9 items-center justify-center gap-1 rounded-lg border px-2 text-xs font-semibold transition ${
@@ -800,7 +800,7 @@ export function InvestorPublicSection({
                 }`}
               >
                 <Navigation size={13} />
-                {filters.nearMe ? 'On' : 'Off'}
+                {filters.nearMe ? t('ui.On') : 'Off'}
               </button>
             </label>
           </div>
@@ -810,72 +810,72 @@ export function InvestorPublicSection({
             onClick={() => setShowAdvanced((v) => !v)}
             className="text-[11px] font-semibold text-ds-accent"
           >
-            {showAdvanced ? 'Hide detailed filters' : 'Show detailed filters'}
+            {showAdvanced ? t('ui.HideDetailedFilters') : 'Show detailed filters'}
           </button>
 
           {showAdvanced ? (
             <div className="grid grid-cols-1 gap-2 rounded-lg border border-ds-border-subtle bg-ds-surface-sunken/40 p-2 sm:grid-cols-2">
               <SelectField
-                label="Land data quality"
+                label={t('ui.LandDataQuality')}
                 value={filters.landData}
                 onChange={(value) => updateFilter('landData', value)}
                 options={[
-                  { value: '', label: 'Any land data' },
-                  { value: 'floor', label: 'Has gov floor' },
-                  { value: 'comps', label: 'Has market comps' },
-                  { value: 'medium_plus', label: 'Medium+ confidence' },
-                  { value: 'high_confidence', label: 'High confidence' },
+                  { value: '', label: t('ui.AnyLandData') },
+                  { value: 'floor', label: t('ui.HasGovFloor') },
+                  { value: 'comps', label: t('ui.HasMarketComps') },
+                  { value: 'medium_plus', label: t('ui.MediumConfidence') },
+                  { value: 'high_confidence', label: t('ui.HighConfidence') },
                 ]}
               />
               <SelectField
-                label="Land source layer"
+                label={t('ui.LandSourceLayer')}
                 value={filters.sourceLayer}
                 onChange={(value) => updateFilter('sourceLayer', value)}
                 options={[
-                  { value: '', label: 'All sources' },
-                  { value: 'hsiidc', label: 'HSIIDC estates' },
-                  { value: 'hsvp', label: 'HSVP plots' },
-                  { value: 'licensed', label: 'Licensed colonies' },
-                  { value: 'land_bank', label: 'Karnal land bank' },
+                  { value: '', label: t('ui.AllSources') },
+                  { value: 'hsiidc', label: t('ui.HsiidcEstates') },
+                  { value: 'hsvp', label: t('ui.HsvpPlots') },
+                  { value: 'licensed', label: t('ui.LicensedColonies') },
+                  { value: 'land_bank', label: t('ui.KarnalLandBank') },
                 ]}
               />
               <SelectField
-                label="Utility readiness"
+                label={t('ui.UtilityReadiness')}
                 value={filters.utilityMin}
                 onChange={(value) => updateFilter('utilityMin', value)}
                 options={[
-                  { value: '', label: 'Any utility level' },
-                  { value: 'medium', label: 'Medium or better' },
-                  { value: 'high', label: 'High only' },
+                  { value: '', label: t('ui.AnyUtilityLevel') },
+                  { value: 'medium', label: t('ui.MediumOrBetter') },
+                  { value: 'high', label: t('ui.HighOnly') },
                 ]}
               />
               <SelectField
-                label="Plot availability"
+                label={t('ui.PlotAvailability')}
                 value={filters.availability}
                 onChange={(value) => updateFilter('availability', value)}
                 options={[
-                  { value: '', label: 'Any availability' },
-                  { value: 'available', label: 'Has available plots' },
-                  { value: 'plot_inventory', label: 'Has plot inventory' },
+                  { value: '', label: t('ui.AnyAvailability') },
+                  { value: 'available', label: t('ui.HasAvailablePlots') },
+                  { value: 'plot_inventory', label: t('ui.HasPlotInventory') },
                 ]}
               />
               <SelectField
-                label="Minimum score"
+                label={t('ui.MinimumScore')}
                 value={String(filters.minScore || '')}
                 onChange={(value) => updateFilter('minScore', value)}
                 options={[
-                  { value: '', label: 'No minimum' },
+                  { value: '', label: t('ui.NoMinimum') },
                   { value: '55', label: '≥ 55' },
                   { value: '65', label: '≥ 65' },
                   { value: '75', label: '≥ 75' },
                 ]}
               />
               <SelectField
-                label="Max ₹ / sq yd"
+                label={t('ui.MaxSqYd')}
                 value={String(filters.maxRatePerSqYard || '')}
                 onChange={(value) => updateFilter('maxRatePerSqYard', value)}
                 options={[
-                  { value: '', label: 'No rate cap' },
+                  { value: '', label: t('ui.NoRateCap') },
                   { value: '10000', label: '≤ ₹10,000' },
                   { value: '20000', label: '≤ ₹20,000' },
                   { value: '35000', label: '≤ ₹35,000' },
@@ -888,7 +888,7 @@ export function InvestorPublicSection({
 
           {savedSearches.length ? (
             <SelectField
-              label="Load saved search"
+              label={t('ui.LoadSavedSearch')}
               value=""
               onChange={(id) => {
                 const search = savedSearches.find((s) => s.id === id);
@@ -906,32 +906,28 @@ export function InvestorPublicSection({
               type="button"
               onClick={onBulkExport}
               className="h-8 rounded-lg border border-ds-border-subtle bg-ds-surface-sunken px-3 text-[11px] font-semibold hover:border-ds-accent"
-            >
-              Export CSV
-            </button>
+            >{t('ui.ExportCsv')}</button>
             <input
               type="text"
               value={portfolioName}
               onChange={(e) => setPortfolioName(e.target.value)}
-              placeholder="Portfolio name…"
+              placeholder={t('ui.PortfolioName')}
               className="h-8 min-w-[120px] flex-1 rounded-lg border border-ds-border-subtle bg-ds-surface-sunken px-2 text-[11px]"
             />
             <button
               type="button"
               onClick={onSavePortfolio}
               className="h-8 rounded-lg border border-ds-border-subtle px-3 text-[11px] font-semibold hover:border-ds-accent"
-            >
-              Save portfolio
-            </button>
+            >{t('ui.SavePortfolio')}</button>
           </div>
           {portfolioMsg ? <div className="text-xs text-ds-text-secondary">{portfolioMsg}</div> : null}
 
           <SelectField
-            label="Alert for saved search"
+            label={t('ui.AlertForSavedSearch')}
             value={selectedSavedSearchId}
             onChange={setSelectedSavedSearchId}
             options={[
-              { value: '', label: 'Current filters only' },
+              { value: '', label: t('ui.CurrentFiltersOnly') },
               ...savedSearches.map((s) => ({ value: s.id, label: s.name })),
             ]}
           />
@@ -946,12 +942,12 @@ export function InvestorPublicSection({
 
           {portfolios.length ? (
             <div className="rounded-lg border border-ds-border-subtle bg-ds-surface-sunken p-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-ds-text-tertiary">Saved portfolios</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-ds-text-tertiary">{t('ui.SavedPortfolios')}</div>
               <div className="mt-2 space-y-2">
                 {portfolios.map((p) => (
                   <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-md bg-ds-surface-raised p-2 text-[11px]">
                     <span className="font-semibold text-ds-text-primary">{p.name}</span>
-                    <span className="text-ds-text-secondary">{p.zoneIds?.length || 0} zones</span>
+                    <span className="text-ds-text-secondary">{p.zoneIds?.length || 0} {t('ui.Zones')}</span>
                       {p.zoneIds?.length >= 2 && p.zoneIds.length <= 4 ? (
                         <button type="button" onClick={() => onLoadPortfolio(p.zoneIds)} className="rounded border border-ds-border-subtle px-2 py-0.5 hover:border-ds-accent">
                           {t('inv.compare')}
@@ -964,9 +960,7 @@ export function InvestorPublicSection({
                           navigator.clipboard.writeText(`${window.location.origin}/portfolio/${p.shareToken}`)
                         }
                         className="rounded border border-ds-border-subtle px-2 py-0.5 hover:border-ds-accent"
-                      >
-                        Copy share link
-                      </button>
+                      >{t('ui.CopyShareLink')}</button>
                     ) : null}
                     <button
                       type="button"
@@ -975,9 +969,7 @@ export function InvestorPublicSection({
                     >
                       PDF
                     </button>
-                    <button type="button" onClick={() => onDeletePortfolio(p.id)} className="text-ds-danger">
-                      Delete
-                    </button>
+                    <button type="button" onClick={() => onDeletePortfolio(p.id)} className="text-ds-danger">{t('ui.Delete')}</button>
                   </div>
                 ))}
               </div>
@@ -991,11 +983,9 @@ export function InvestorPublicSection({
                 {alerts.map((a) => (
                   <div key={a.id} className="flex items-center justify-between gap-2">
                     <span>
-                      {a.email} · {a.searchName || 'custom filters'}
+                      {a.email} · {a.searchName || t('ui.CurrentFiltersOnly')}
                     </span>
-                    <button type="button" onClick={() => onDeleteAlert(a.id)} className="text-ds-danger">
-                      Remove
-                    </button>
+                    <button type="button" onClick={() => onDeleteAlert(a.id)} className="text-ds-danger">{t('ui.Remove')}</button>
                   </div>
                 ))}
               </div>

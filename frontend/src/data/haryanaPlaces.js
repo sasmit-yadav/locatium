@@ -55,7 +55,9 @@ function normalize(s) {
 
 /** @param {string} query */
 export function filterHaryanaPlaces(query) {
-  const q = normalize(typeof query === 'string' ? query : '');
+  const term = normalize(typeof query === 'string' ? query : '');
+  const aliases = { गुरुग्राम: "gurugram", गुड़गांव: "gurugram", गुड़गाँव: "gurugram", gurgaon: "gurugram", हिसार: "hisar", अंबाला: "ambala", करनाल: "karnal", पानीपत: "panipat", रोहतक: "rohtak" };
+  const q = Object.hasOwn(aliases, term) ? aliases[term] : term;
   if (q.length < 2) return [];
 
   const scored = [];

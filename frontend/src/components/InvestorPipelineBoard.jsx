@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { useState } from 'react';
 import { Trash2, MapPin, GripVertical } from 'lucide-react';
 import { upsertPipelineItem, deletePipelineItem } from '../services/portal';
@@ -12,6 +13,7 @@ const STAGE_LABELS = {
 };
 
 export function InvestorPipelineBoard({ stages = [], items = [], opportunities = [], onRefresh, onFlyToZone }) {
+  const t = useT();
   const [dragZoneId, setDragZoneId] = useState(null);
   const [notesDraft, setNotesDraft] = useState({});
 
@@ -40,7 +42,7 @@ export function InvestorPipelineBoard({ stages = [], items = [], opportunities =
   return (
     <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
       <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">
-        Investment pipeline · drag cards between columns
+        {t('ui.Pipeline')}
       </div>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
         {stages.map((stage) => {
@@ -53,7 +55,7 @@ export function InvestorPipelineBoard({ stages = [], items = [], opportunities =
               onDrop={(e) => handleDrop(stage, e)}
             >
               <div className="mb-2 text-[10px] font-bold uppercase tracking-wide text-ds-text-tertiary">
-                {STAGE_LABELS[stage] || stage} · {columnItems.length}
+                {t('pipeline.' + stage)} · {columnItems.length}
               </div>
               <div className="space-y-2">
                 {columnItems.map((item) => {
@@ -99,12 +101,12 @@ export function InvestorPipelineBoard({ stages = [], items = [], opportunities =
                       <div className="mt-1 flex gap-1">
                         <select
                           value={item.stage}
-                          onChange={(e) => moveItem(item.zoneId, e.target.value, item.notes)}
+                          onChange={(e) => moveItem(item.zoneId, e.target.value, notesDraft[item.zoneId] ?? item.notes)}
                           className="h-7 min-w-0 flex-1 rounded border border-ds-border-subtle bg-ds-surface-sunken px-1 text-[10px]"
                         >
                           {stages.map((s) => (
                             <option key={s} value={s}>
-                              {STAGE_LABELS[s] || s}
+                              {t('pipeline.' + s)}
                             </option>
                           ))}
                         </select>

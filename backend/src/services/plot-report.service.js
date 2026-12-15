@@ -108,7 +108,13 @@ function renderPlotReport(summary, { cost = null, place = null } = {}) {
 
   // Header band
   doc.rect(0, 0, doc.page.width, 78).fill(COLORS.accent);
-  doc.font('b').fontSize(20).fillColor('#FFFFFF').text(lab.title, left, 22, { width: W });
+  doc.save().translate(left, 22).scale(0.42);
+  doc.path('M2 67 L34 18 H56 L66 3 H82 L79 18 H94 L81 67 Z').fill('#FFFFFF');
+  doc.path('M14 62 L39 24 H59 L69 9 H75 L72 24 H87 L77 62 Z').fill('#15998D');
+  doc.path('M53 62 C53 62 39 44 39 36 A14 14 0 1 1 67 36 C67 44 53 62 53 62 Z').fill('#FFFFFF');
+  doc.circle(53, 36, 6).fill('#0955CA');
+  doc.restore();
+  doc.font('b').fontSize(20).fillColor('#FFFFFF').text(lab.title, left + 50, 22, { width: W - 50 });
   doc.font('r').fontSize(10).fillColor('#DBEAFE').text(lab.subtitle, left, 50, { width: W });
   doc.y = 96;
 

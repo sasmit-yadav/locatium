@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import {
   Bookmark,
   Brain,
@@ -28,6 +29,7 @@ const RAIL_TABS = [
 ];
 
 export function LeftNavigationRail() {
+  const t = useT();
   const activeWorkspace = useDashboardStore((s) => s.activeWorkspace);
   const activeLeftTab = useDashboardStore((s) => s.activeLeftTab);
   const setActiveLeftTab = useDashboardStore((s) => s.setActiveLeftTab);
@@ -69,8 +71,8 @@ export function LeftNavigationRail() {
     return (
       <button
         type="button"
-        title={tab.label}
-        aria-label={tab.label}
+        title={t('rail.' + tab.id)}
+        aria-label={t('rail.' + tab.id)}
         aria-pressed={active}
         onClick={() => handleTabClick(tab.id)}
         className={`relative grid h-11 w-11 place-items-center rounded-ds-sm transition-colors duration-ds-fast ease-ds focus-visible:outline-none focus-visible:shadow-ds-focus ${

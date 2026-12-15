@@ -1,3 +1,4 @@
+import { apiError } from './api-error';
 import { getMapsApiOrigin } from '../config/api';
 import { authFetch } from './auth';
 
@@ -23,7 +24,7 @@ export async function askLocatium(payload, { signal } = {}) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || data.message || `Assistant failed (${res.status})`);
+    throw apiError(data, res.status, `Assistant failed (${res.status})`);
   }
   return data;
 }
@@ -61,7 +62,7 @@ export async function askLocatiumStream(payload, handlers = {}) {
     } catch {
       /* SSE endpoints don't always return JSON errors */
     }
-    const err = new Error(message);
+    const err = apiError(data, res.status, message);
     if (res.status === 429 || data.code === 'DAILY_LIMIT') {
       err.code = 'DAILY_LIMIT';
       err.messageHi = data.errorHi;
@@ -161,6 +162,6 @@ export async function clearAssistantMemory() {
 
 async function parseAssistantJson(res, fallback) {
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || data.message || `${fallback} (${res.status})`);
+  if (!res.ok) throw apiError(data, res.status, `${fallback} (${res.status})`);
   return data;
 }

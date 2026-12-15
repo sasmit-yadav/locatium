@@ -1,3 +1,5 @@
+import { useT } from '../i18n';
+import { LanguageControl } from '../components/ui/LanguageControl';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, BriefcaseBusiness, Loader2, MapPin } from 'lucide-react';
 import { getSharedPortfolio } from '../services/portal';
@@ -10,6 +12,7 @@ function scoreTone(score) {
 }
 
 export function SharedPortfolioPage({ token }) {
+  const t = useT();
   const [state, setState] = useState({ loading: true, portfolio: null, zones: [], error: '' });
 
   useEffect(() => {
@@ -24,7 +27,7 @@ export function SharedPortfolioPage({ token }) {
         );
         if (!cancelled) setState({ loading: false, portfolio, zones, error: '' });
       } catch (error) {
-        if (!cancelled) setState({ loading: false, portfolio: null, zones: [], error: error.message });
+        if (!cancelled) setState({ loading: false, portfolio: null, zones: [], error });
       }
     })();
     return () => {
@@ -34,35 +37,35 @@ export function SharedPortfolioPage({ token }) {
 
   return (
     <main className="min-h-screen bg-ds-surface-base px-4 py-8 text-ds-text-primary sm:px-8">
+      <div className="flex items-center justify-between gap-3 p-3"><a href="/" aria-label="LOCATIUM"><img src="/favicon.svg" width="40" height="30" alt="LOCATIUM" /></a><LanguageControl /></div>
       <div className="mx-auto max-w-5xl">
         <a href="/" className="inline-flex items-center gap-2 text-sm text-ds-accent hover:underline">
-          <ArrowLeft size={16} />
-          Open LOCATIUM map
-        </a>
+          <ArrowLeft size={16} />{t('ui.OpenLocatiumMap')}</a>
 
         {state.loading ? (
           <div className="mt-24 flex items-center justify-center gap-3 text-ds-text-secondary">
             <Loader2 className="animate-spin" size={20} />
-            Loading shared portfolio…
+            {t('shared.loading')}
           </div>
         ) : state.error ? (
           <section className="mt-12 rounded-2xl border border-ds-danger/30 bg-ds-surface-raised p-8">
-            <h1 className="text-xl font-bold">Portfolio unavailable</h1>
-            <p className="mt-2 text-sm text-ds-text-secondary">{state.error}</p>
+            <button type="button" className="mb-3 min-h-11 underline" onClick={() => window.location.reload()}>{t('shared.retry')}</button>
+            <h1 className="text-xl font-bold">{t('ui.PortfolioUnavailable')}</h1>
+            <p className="mt-2 text-sm text-ds-text-secondary">{t('shared.error')}</p>
           </section>
         ) : (
           <>
             <header className="mt-8 rounded-2xl border border-ds-border bg-ds-surface-raised p-6 shadow-ds-sm">
               <div className="flex items-center gap-3 text-ds-accent">
                 <BriefcaseBusiness size={24} />
-                <span className="text-xs font-bold uppercase tracking-[0.18em]">Shared investor portfolio</span>
+                <span className="text-xs font-bold uppercase tracking-[0.18em]">{t('ui.SharedInvestorPortfolio')}</span>
               </div>
               <h1 className="mt-3 text-3xl font-bold">{state.portfolio.name}</h1>
               {state.portfolio.notes ? (
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-ds-text-secondary">{state.portfolio.notes}</p>
               ) : null}
               <p className="mt-4 text-xs text-ds-text-tertiary">
-                {state.zones.length} shortlisted {state.zones.length === 1 ? 'location' : 'locations'} · live LOCATIUM data
+                {t('shared.count', { count: state.zones.length })}
               </p>
             </header>
 
@@ -83,13 +86,12 @@ export function SharedPortfolioPage({ token }) {
                       {score != null ? (
                         <div className={`text-right ${scoreTone(score)}`}>
                           <div className="text-2xl font-black tabular-nums">{score}</div>
-                          <div className="text-[10px] uppercase tracking-wide">score</div>
+                          <div className="text-[10px] uppercase tracking-wide">{t('ui.Score')}</div>
                         </div>
                       ) : null}
                     </div>
                     <p className="mt-4 text-sm leading-6 text-ds-text-secondary">
-                      {analysis.recommendation?.positives?.[0] ||
-                        'Open this location in LOCATIUM for the live spatial analysis.'}
+                      {analysis.recommendation?.positives?.[0] ? <><span className="block text-xs text-ds-text-tertiary">{t('ui.OriginalEnglish')}</span><span lang="en">{analysis.recommendation.positives[0]}</span></> : t('shared.inspect')}
                     </p>
                   </article>
                 );

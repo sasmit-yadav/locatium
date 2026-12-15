@@ -103,7 +103,7 @@ export function CheckPlotCard({ location }) {
             <Loader2 size={16} className="animate-spin text-ds-accent" aria-hidden /> {t('check.loading')}
           </div>
         ) : query.isError ? (
-          <p className="mt-4 rounded-lg bg-ds-danger-subtle px-3 py-2 text-sm text-ds-danger">{t(/outside the supported Haryana/i.test(query.error?.message) ? 'check.outside' : 'check.error')}</p>
+          <p className="mt-4 rounded-lg bg-ds-danger-subtle px-3 py-2 text-sm text-ds-danger">{t(query.error?.code === 'outsideCoverage' || /outside the supported Haryana/i.test(query.error?.message) ? 'check.outside' : 'check.error')}</p>
         ) : s ? (
           <>
             <div className="mt-4 flex items-center justify-between gap-3">

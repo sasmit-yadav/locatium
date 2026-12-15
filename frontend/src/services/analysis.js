@@ -1,3 +1,4 @@
+import { apiError } from './api-error';
 import { authFetch } from './auth';
 import { getMapsApiOrigin } from '../config/api';
 
@@ -9,7 +10,7 @@ export async function scoreLocation({ lat, lng, sector = 'industrial' }) {
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json.error || json.message || `Analysis failed (${res.status})`);
+    throw apiError(json, res.status, `Analysis failed (${res.status})`);
   }
   return json;
 }
@@ -22,7 +23,7 @@ export async function scoreBatch({ locations, sector = 'industrial' }) {
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json.error || json.message || `Batch analysis failed (${res.status})`);
+    throw apiError(json, res.status, `Batch analysis failed (${res.status})`);
   }
   return json;
 }
@@ -41,7 +42,7 @@ export async function getLandForecast({ lat, lng, sector = 'industrial', zoneId,
   const res = await fetch(`${getMapsApiOrigin()}/api/analysis/forecast?${params.toString()}`);
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json.error || json.message || `Land forecast failed (${res.status})`);
+    throw apiError(json, res.status, `Land forecast failed (${res.status})`);
   }
   return json;
 }
@@ -53,7 +54,7 @@ export async function getFacilityGap({ district, limit = 400 } = {}) {
   const res = await fetch(`${getMapsApiOrigin()}/api/analysis/facility-gap?${params.toString()}`);
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json.error || json.message || `Facility gap failed (${res.status})`);
+    throw apiError(json, res.status, `Facility gap failed (${res.status})`);
   }
   return json;
 }

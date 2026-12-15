@@ -1,3 +1,4 @@
+import { useSessionState } from '../hooks/useSessionState';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Brain, Building2, CheckCircle2, Mail, MapPinned, Route, ShieldCheck, Trophy, Zap, PanelRightClose } from 'lucide-react';
@@ -80,10 +81,11 @@ function InsightList({ title, items, icon: Icon, tone = 'default' }) {
 }
 
 function ScoreInsightsBlock({ analysis, loading }) {
+  const t = useT();
   if (loading) {
     return (
       <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
-        <div className="text-sm text-ds-text-secondary">Generating location intelligence brief…</div>
+        <div className="text-sm text-ds-text-secondary">{t('detail.GeneratingLocationIntelligenceBrief')}</div>
       </section>
     );
   }
@@ -100,9 +102,9 @@ function ScoreInsightsBlock({ analysis, loading }) {
         <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">
           <Brain size={16} className="text-ds-accent" /> Location intelligence brief
           {narrative?.method === 'llm' ? (
-            <span className="rounded bg-ds-accent/20 px-1.5 py-0.5 text-[9px] normal-case text-ds-accent">AI narrative</span>
+            <span className="rounded bg-ds-accent/20 px-1.5 py-0.5 text-[9px] normal-case text-ds-accent">{t('detail.AiNarrative')}</span>
           ) : (
-            <span className="rounded bg-ds-surface-sunken px-1.5 py-0.5 text-[9px] normal-case text-ds-text-tertiary">Rule-based</span>
+            <span className="rounded bg-ds-surface-sunken px-1.5 py-0.5 text-[9px] normal-case text-ds-text-tertiary">{t('detail.RuleBased')}</span>
           )}
         </div>
         <span className={`text-xs font-bold uppercase tracking-wide ${verdictTone}`}>{verdict}</span>
@@ -181,14 +183,14 @@ function ScoreInsightsBlock({ analysis, loading }) {
 
       {narrative?.memo ? (
         <div className="mt-4 rounded-lg border border-ds-border-subtle bg-ds-surface-sunken p-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-ds-text-tertiary">Investor memo</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-ds-text-tertiary">{t('detail.InvestorMemo')}</div>
           <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-ds-text-primary">{narrative.memo}</p>
         </div>
       ) : null}
 
       {analysis.policyCitations?.length ? (
         <div className="mt-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-ds-text-tertiary">Policy references</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-ds-text-tertiary">{t('detail.PolicyReferences')}</div>
           <ul className="mt-1 space-y-1 text-[11px] leading-5 text-ds-text-secondary">
             {analysis.policyCitations.slice(0, 3).map((p) => (
               <li key={p.docKey}>
@@ -221,6 +223,7 @@ const OUTLOOK_CONFIDENCE_TONE = {
  * service says so, and we show that reason rather than hiding the section.
  */
 function LandOutlook({ outlook }) {
+  const t = useT();
   if (!outlook) return null;
 
   if (outlook.method !== 'official_rate_trend' || !outlook.horizons?.length) {
@@ -234,9 +237,7 @@ function LandOutlook({ outlook }) {
   return (
     <div className="mt-3 border-t border-ds-border-subtle pt-3">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">
-          Official-rate outlook
-        </span>
+        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.OfficialRateOutlook')}</span>
         <span className={`text-[10px] ${OUTLOOK_CONFIDENCE_TONE[outlook.confidence] || 'text-ds-text-tertiary'}`}>
           {outlook.cagrPct}%/yr · {String(outlook.confidence).replace('_', ' ')} confidence
         </span>
@@ -266,7 +267,7 @@ function acres(value) {
 
 export function IntelligencePanel({ collapsed }) {
   const t = useT();
-  const [investorFilters, setInvestorFilters] = useState({
+  const [investorFilters, setInvestorFilters] = useSessionState('locatium.investor.filters', {
     sector: 'industrial',
     risk: 'medium',
     budget: '',
@@ -282,15 +283,15 @@ export function IntelligencePanel({ collapsed }) {
     maxRatePerSqYard: '',
     maxLandCr: '',
   });
-  const [investorReady, setInvestorReady] = useState(false);
+  const [investorReady, setInvestorReady] = useSessionState('locatium.investor.ready', false);
   const [expandedZoneId, setExpandedZoneId] = useState(null);
-  const [saveSearchName, setSaveSearchName] = useState('');
+  const [saveSearchName, setSaveSearchName] = useSessionState('locatium.investor.searchName', '');
   const [saveSearchMsg, setSaveSearchMsg] = useState('');
-  const [portfolioName, setPortfolioName] = useState('');
+  const [portfolioName, setPortfolioName] = useSessionState('locatium.investor.portfolioName', '');
   const [portfolioMsg, setPortfolioMsg] = useState('');
   const [selectedSavedSearchId, setSelectedSavedSearchId] = useState('');
   const [alertMsg, setAlertMsg] = useState('');
-  const [compareIds, setCompareIds] = useState([]);
+  const [compareIds, setCompareIds] = useSessionState('locatium.investor.comparison', []);
   const [reportState, setReportState] = useState({ loading: false, error: '' });
   const [emailState, setEmailState] = useState({
     open: false,
@@ -386,7 +387,7 @@ export function IntelligencePanel({ collapsed }) {
       window.removeEventListener('locatium:apply-investor-filters', applyFilters);
       window.removeEventListener('locatium:compare-zones', compareZones);
     };
-  }, []);
+  }, [setCompareIds, setInvestorFilters, setInvestorReady]);
 
   const analysisQuery = useQuery({
     queryKey: ['score-location', selectedLocation.lat, selectedLocation.lng],
@@ -563,17 +564,17 @@ export function IntelligencePanel({ collapsed }) {
   }
 
   async function handleSavePortfolio() {
-    const name = portfolioName.trim() || `Shortlist ${new Date().toLocaleDateString('en-IN')}`;
+    const name = portfolioName.trim() || t('ui.Shortlist') + ' ' + new Date().toLocaleDateString();
     const zoneIds = compareIds.length ? compareIds : (opportunitiesQuery.data?.opportunities || []).slice(0, 5).map((z) => z.id);
     if (!zoneIds.length) return;
     setPortfolioMsg('');
     try {
-      const portfolio = await upsertPortfolio({ name, zoneIds });
-      setPortfolioMsg(`Portfolio saved${portfolio.shareToken ? ' — share token ready' : ''}`);
+      await upsertPortfolio({ name, zoneIds });
+      setPortfolioMsg(t('ui.PortfolioSaved'));
       setPortfolioName('');
       queryClient.invalidateQueries({ queryKey: ['portal-portfolios'] });
     } catch (err) {
-      setPortfolioMsg(err.message || 'Could not save portfolio');
+      setPortfolioMsg(err.message || t('inv.searchError'));
     }
   }
 
@@ -886,7 +887,7 @@ export function IntelligencePanel({ collapsed }) {
 
         {selectedFeature ? (
           <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Selected feature</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('ui.SelectedFeature')}</div>
             <div className="mt-2 flex items-center justify-between gap-3">
               <div>
                 <div className="text-sm font-bold text-ds-text-primary">{selectedFeature.name}</div>
@@ -933,7 +934,7 @@ export function IntelligencePanel({ collapsed }) {
           <section className="rounded-lg border border-ds-warning/30 bg-ds-surface-raised p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Zone profile</div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('ui.ZoneProfile')}</div>
                 <div className="mt-1 text-sm font-bold text-ds-text-primary">
                   {zoneAnalysisQuery.data?.zone?.name || selectedFeature.name}
                 </div>
@@ -949,7 +950,7 @@ export function IntelligencePanel({ collapsed }) {
               disabled={!selectedInvestorZoneId || reportState.loading}
               className="mt-3 flex h-10 w-full items-center justify-center rounded-lg border border-ds-accent bg-ds-accent-subtle px-3 text-ds-body-med text-ds-accent transition hover:border-ds-accent-hover hover:bg-ds-accent-subtle disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {reportState.loading ? 'Generating PDF report...' : 'Download PDF report'}
+              {reportState.loading ? t('ui.GeneratingPdfReport') : 'Download PDF report'}
             </button>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button
@@ -957,17 +958,13 @@ export function IntelligencePanel({ collapsed }) {
                 onClick={handleExportCsv}
                 disabled={!opportunitiesQuery.data?.opportunities?.length}
                 className="flex h-9 items-center justify-center rounded-lg border border-ds-border-subtle bg-ds-surface-sunken px-3 text-ds-small text-ds-text-primary transition hover:border-ds-accent hover:bg-ds-accent-subtle disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Export CSV
-              </button>
+              >{t('ui.ExportCsv')}</button>
               <button
                 type="button"
                 onClick={handleExportGeoJson}
                 disabled={!((comparisonZones.length || opportunitiesQuery.data?.opportunities?.length) > 0)}
                 className="flex h-9 items-center justify-center rounded-lg border border-ds-border-subtle bg-ds-surface-sunken px-3 text-ds-small text-ds-text-primary transition hover:border-ds-accent hover:bg-ds-accent-subtle disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Export GeoJSON
-              </button>
+              >{t('detail.ExportGeojson')}</button>
             </div>
             <button
               type="button"
@@ -975,27 +972,26 @@ export function IntelligencePanel({ collapsed }) {
               disabled={!selectedInvestorZoneId || emailState.loading}
               className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-ds-border-subtle bg-ds-surface-sunken px-3 text-ds-small text-ds-text-primary transition hover:border-ds-accent hover:bg-ds-accent-subtle disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Mail size={13} /> {emailState.loading ? 'Sending...' : 'Email report to me'}
+              <Mail size={13} /> {emailState.loading ? t('ui.Sending') : 'Email report to me'}
             </button>
             {emailState.error ? <div className="mt-2 text-xs text-red-300">{emailState.error}</div> : null}
             {emailState.success ? <div className="mt-2 text-xs text-ds-success">{emailState.success}</div> : null}
             
             {/* Bookmark Section */}
             <div className="mt-4 border-t border-ds-border-subtle pt-4 space-y-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-ds-text-secondary">Bookmark & Notes</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-ds-text-secondary">{t('ui.BookmarkNotes')}</div>
               {isBookmarked ? (
                 <div className="flex flex-col gap-2 rounded-lg bg-ds-accent-subtle border border-ds-accent p-3">
                   <div className="flex items-center justify-between text-xs text-ds-text-primary">
                     <span className="flex items-center gap-1 font-semibold text-ds-accent">
-                      <CheckCircle2 size={14} /> Bookmarked Zone
-                    </span>
+                      <CheckCircle2 size={14} />{t('detail.BookmarkedZone')}</span>
                     <button
                       type="button"
                       onClick={handleToggleBookmark}
                       disabled={removeBookmarkMutation.isPending}
                       className="text-[10px] uppercase font-bold text-red-400 hover:text-red-300 transition"
                     >
-                      {removeBookmarkMutation.isPending ? 'Removing...' : 'Remove'}
+                      {removeBookmarkMutation.isPending ? t('ui.Removing') : 'Remove'}
                     </button>
                   </div>
                   {activeFavorite.notes ? (
@@ -1003,7 +999,7 @@ export function IntelligencePanel({ collapsed }) {
                       "{activeFavorite.notes}"
                     </div>
                   ) : (
-                    <div className="text-[10px] text-ds-text-secondary italic">No custom notes added.</div>
+                    <div className="text-[10px] text-ds-text-secondary italic">{t('ui.NoCustomNotesAdded')}</div>
                   )}
                 </div>
               ) : (
@@ -1020,7 +1016,7 @@ export function IntelligencePanel({ collapsed }) {
                     disabled={addBookmarkMutation.isPending || !selectedInvestorZoneId}
                     className="flex h-8 w-full items-center justify-center rounded-lg bg-ds-accent text-ds-text-inverse transition hover:bg-ds-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {addBookmarkMutation.isPending ? 'Bookmarking...' : 'Bookmark Zone'}
+                    {addBookmarkMutation.isPending ? t('ui.Bookmarking') : 'Bookmark Zone'}
                   </button>
                 </div>
               )}
@@ -1031,7 +1027,7 @@ export function IntelligencePanel({ collapsed }) {
 
             {reportState.error ? <div className="mt-2 rounded-lg border border-ds-danger/40 bg-ds-danger-subtle p-2 text-xs text-ds-danger">{reportState.error}</div> : null}
 
-            {zoneAnalysisQuery.isLoading ? <div className="mt-3 text-xs text-ds-text-secondary">Loading detailed zone profile...</div> : null}
+            {zoneAnalysisQuery.isLoading ? <div className="mt-3 text-xs text-ds-text-secondary">{t('ui.LoadingDetailedZoneProfile')}</div> : null}
             {zoneAnalysisQuery.isError ? (
               <div className="mt-3 rounded-lg border border-ds-danger/40 bg-ds-danger-subtle p-3 text-xs text-ds-danger">
                 {zoneAnalysisQuery.error.message}
@@ -1043,41 +1039,40 @@ export function IntelligencePanel({ collapsed }) {
                 <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
                   <div className="rounded-lg bg-ds-surface-sunken p-2">
                     <div className="font-bold text-ds-text-primary">{acres(zoneAnalysisQuery.data.zone.areaAcres)}</div>
-                    <div className="text-ds-text-secondary">Mapped area</div>
+                    <div className="text-ds-text-secondary">{t('ui.MappedArea')}</div>
                   </div>
                   <div className="rounded-lg bg-ds-surface-sunken p-2">
                     <div className="font-bold capitalize text-ds-text-primary">{zoneAnalysisQuery.data.zone.zoneType}</div>
-                    <div className="text-ds-text-secondary">Zone type</div>
+                    <div className="text-ds-text-secondary">{t('detail.ZoneType')}</div>
                   </div>
                   <div className="rounded-lg bg-ds-surface-sunken p-2">
                     <div className="font-bold capitalize text-ds-text-primary">{zoneAnalysisQuery.data.recommendation.verdict}</div>
-                    <div className="text-ds-text-secondary">Verdict</div>
+                    <div className="text-ds-text-secondary">{t('ui.Verdict')}</div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs text-ds-text-secondary">
                   <div className="rounded-lg bg-ds-surface-sunken p-2">
-                    <div className="text-[10px] uppercase tracking-wider text-ds-text-tertiary">Hospitals 5km</div>
+                    <div className="text-[10px] uppercase tracking-wider text-ds-text-tertiary">{t('detail.Hospitals5Km')}</div>
                     <div className="text-ds-text-primary">{zoneAnalysisQuery.data.context.facilities.hospitals.within5Km}</div>
                   </div>
                   <div className="rounded-lg bg-ds-surface-sunken p-2">
-                    <div className="text-[10px] uppercase tracking-wider text-ds-text-tertiary">Schools 5km</div>
+                    <div className="text-[10px] uppercase tracking-wider text-ds-text-tertiary">{t('detail.Schools5Km')}</div>
                     <div className="text-ds-text-primary">{zoneAnalysisQuery.data.context.facilities.schools.within5Km}</div>
                   </div>
                   <div className="rounded-lg bg-ds-surface-sunken p-2">
-                    <div className="text-[10px] uppercase tracking-wider text-ds-text-tertiary">Road distance</div>
+                    <div className="text-[10px] uppercase tracking-wider text-ds-text-tertiary">{t('detail.RoadDistance')}</div>
                     <div className="text-ds-text-primary">{distance(zoneAnalysisQuery.data.context.transport.nearestRoadKm)}</div>
                   </div>
                   <div className="rounded-lg bg-ds-surface-sunken p-2">
-                    <div className="text-[10px] uppercase tracking-wider text-ds-text-tertiary">Airport distance</div>
+                    <div className="text-[10px] uppercase tracking-wider text-ds-text-tertiary">{t('detail.AirportDistance')}</div>
                     <div className="text-ds-text-primary">{distance(zoneAnalysisQuery.data.context.transport.nearestAirportKm)}</div>
                   </div>
                 </div>
 
                 <div className="rounded-lg bg-ds-surface-sunken p-3">
                   <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ds-text-secondary">
-                    <CheckCircle2 size={14} className="text-ds-success" /> Recommendation
-                  </div>
+                    <CheckCircle2 size={14} className="text-ds-success" />{t('detail.Recommendation')}</div>
                   <ul className="mt-2 space-y-1 text-xs leading-5 text-slate-200">
                     {zoneAnalysisQuery.data.recommendation.positives.slice(0, 2).map((item) => (
                       <li key={item}>{item}</li>
@@ -1091,7 +1086,7 @@ export function IntelligencePanel({ collapsed }) {
                 </div>
 
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ds-text-secondary">Similar benchmarks</div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ds-text-secondary">{t('detail.SimilarBenchmarks')}</div>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {zoneAnalysisQuery.data.benchmarks.map((benchmark) => (
                       <div key={benchmark.id} className="rounded-lg bg-ds-surface-sunken p-2">
@@ -1115,7 +1110,7 @@ export function IntelligencePanel({ collapsed }) {
           <>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Investment score</div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.InvestmentScore')}</div>
                 <div className="mt-1 text-2xl font-black text-ds-text-primary">
                   {analysisQuery.isLoading ? '…' : analysis?.overallScore ?? '—'}
                 </div>
@@ -1145,7 +1140,7 @@ export function IntelligencePanel({ collapsed }) {
 
         {forecastQuery.data ? (
           <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Land-price band</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.LandPriceBand')}</div>
             <div className="mt-2 text-lg font-black text-ds-text-primary">
               {forecastQuery.data.p50 != null
                 ? `₹${Number(forecastQuery.data.p50).toLocaleString('en-IN')}/sq yd`
@@ -1167,11 +1162,11 @@ export function IntelligencePanel({ collapsed }) {
 
         <section className="grid grid-cols-1 gap-3">
           <div className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Infrastructure heatmap</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.InfrastructureHeatmap')}</div>
             <EChartPanel option={infrastructureHeatmapOption(details)} />
           </div>
           <div className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Accessibility contours</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.AccessibilityContours')}</div>
             <EChartPanel option={accessibilityContourOption(details)} />
           </div>
         </section>
@@ -1186,22 +1181,22 @@ export function IntelligencePanel({ collapsed }) {
         </section>
 
         <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Scoring radar</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.ScoringRadar')}</div>
           <EChartPanel option={scoreRadarOption(scores)} />
         </section>
 
         <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Facility counts</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.FacilityCounts')}</div>
           <EChartPanel option={facilityBarOption(details)} />
         </section>
 
         <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Top 20 opportunity ranking</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.Top20OpportunityRanking')}</div>
           <EChartPanel option={opportunityRankingOption(opportunitiesQuery.data?.opportunities || [])} />
         </section>
 
         <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">Zone comparison radar</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ds-text-secondary">{t('detail.ZoneComparisonRadar')}</div>
           <EChartPanel option={zoneComparisonRadarOption(comparisonZones)} />
         </section>
 
@@ -1221,6 +1216,7 @@ export function IntelligencePanel({ collapsed }) {
               error={opportunitiesQuery.isError ? opportunitiesQuery.error.message : ''}
               onRetry={() => opportunitiesQuery.refetch()}
               mapHighlightCount={(opportunitiesQuery.data?.mapHighlights || []).length}
+              coverage={opportunitiesQuery.data?.coverage}
               selectedLocation={
                 selectionIsExplicit
                   ? selectedLocation
@@ -1295,23 +1291,21 @@ export function IntelligencePanel({ collapsed }) {
                     <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ds-text-secondary">
                       Compare · {compareIds.length}/4
                     </div>
-                    <button type="button" onClick={() => setCompareIds([])} className="text-[11px] font-semibold text-ds-text-secondary hover:text-ds-text-primary">
-                      Clear
-                    </button>
+                    <button type="button" onClick={() => setCompareIds([])} className="text-[11px] font-semibold text-ds-text-secondary hover:text-ds-text-primary">{t('ui.Clear')}</button>
                   </div>
-                  {compareIds.length < 2 ? <div className="mt-2 text-xs text-ds-text-secondary">Select one more zone to compare.</div> : null}
-                  {comparisonQuery.isLoading ? <div className="mt-2 text-xs text-ds-text-secondary">Building comparison…</div> : null}
+                  {compareIds.length < 2 ? <div className="mt-2 text-xs text-ds-text-secondary">{t('ui.SelectOneMoreZoneToCompare')}</div> : null}
+                  {comparisonQuery.isLoading ? <div className="mt-2 text-xs text-ds-text-secondary">{t('detail.BuildingComparison')}</div> : null}
                   {comparisonQuery.isError ? <div className="mt-2 text-xs text-ds-danger">{comparisonQuery.error.message}</div> : null}
                   {comparisonQuery.data?.matrix?.length ? (
                     <div className="mt-2 overflow-x-auto">
                       <table className="w-full min-w-[640px] text-left text-[10px]">
                         <thead>
                           <tr className="text-ds-text-tertiary">
-                            <th className="pb-2 pr-2 font-semibold">Zone</th>
-                            <th className="pb-2 px-1 font-semibold">Match</th>
-                            <th className="pb-2 px-1 font-semibold">Official ₹/sq yd</th>
-                            <th className="pb-2 px-1 font-semibold">Env</th>
-                            <th className="pb-2 px-1 font-semibold">Utility</th>
+                            <th className="pb-2 pr-2 font-semibold">{t('detail.Zone')}</th>
+                            <th className="pb-2 px-1 font-semibold">{t('detail.Match')}</th>
+                            <th className="pb-2 px-1 font-semibold">{t('detail.OfficialSqYd')}</th>
+                            <th className="pb-2 px-1 font-semibold">{t('detail.Env')}</th>
+                            <th className="pb-2 px-1 font-semibold">{t('detail.Utility')}</th>
                           </tr>
                         </thead>
                         <tbody>

@@ -1,3 +1,4 @@
+import { LanguageControl } from '../components/ui/LanguageControl';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import { resetPassword, verifyEmail } from '../services/auth';
@@ -5,7 +6,7 @@ import { resetPassword, verifyEmail } from '../services/auth';
 /** Landing page for the links we email: /verify-email?token=… and /reset-password?token=… */
 export function AuthLinkPage({ kind }) {
   const t = useT();
-  const token = new URLSearchParams(window.location.search).get('token') || '';
+  const [token] = useState(() => new URLSearchParams(window.location.search).get('token') || '');
   const [state, setState] = useState(kind === 'verify' ? 'working' : 'form');
   const [message, setMessage] = useState('');
   const [password, setPassword] = useState('');
@@ -24,7 +25,7 @@ export function AuthLinkPage({ kind }) {
       })
       .catch((err) => {
         setState('error');
-        setMessage(err.message);
+        setMessage(err);
       });
   }, [kind, token, t]);
 
@@ -37,12 +38,12 @@ export function AuthLinkPage({ kind }) {
     setState('working');
     setMessage('');
     try {
-      const res = await resetPassword({ token, password });
+      await resetPassword({ token, password });
       setState('done');
-      setMessage(res.message || t('account.resetOk'));
+      setMessage(t('account.resetOk'));
     } catch (err) {
       setState('form');
-      setMessage(err.message);
+      setMessage(err);
     }
   }
 
@@ -51,13 +52,15 @@ export function AuthLinkPage({ kind }) {
 
   return (
     <div className="grid min-h-screen place-items-center bg-ds-surface-base p-5">
+      <div className="flex items-center justify-between gap-3 p-3"><a href="/" aria-label="LOCATIUM"><img src="/favicon.svg" width="40" height="30" alt="LOCATIUM" /></a><LanguageControl /></div>
       <div className="w-full max-w-sm rounded-2xl border border-ds-border bg-ds-surface-raised p-6 shadow-ds-md">
         <h1 className="text-lg font-black text-ds-text-primary">
           {kind === 'verify' ? t('account.verifyTitle') : t('account.resetTitle')}
         </h1>
 
         {kind === 'reset' && state === 'form' ? (
-          <form onSubmit={handleReset} className="mt-4 space-y-3">
+          <form onInvalidCapture={(event) => event.target.setCustomValidity(t('account.invalidField'))}
+            onInputCapture={(event) => event.target.setCustomValidity?.('')} onSubmit={handleReset} className="mt-4 space-y-3">
             <label className="block text-xs font-semibold text-ds-text-secondary">
               {t('account.newPassword')}
               <input className={inputClass} type="password" required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
@@ -75,7 +78,7 @@ export function AuthLinkPage({ kind }) {
 
         {state === 'working' ? <p className="mt-4 text-sm text-ds-text-secondary">{t('account.wait')}</p> : null}
         {message ? (
-          <p className={`mt-4 text-sm ${state === 'error' || state === 'form' ? 'text-red-300' : 'text-ds-success'}`}>{message}</p>
+          <p className={`mt-4 text-sm ${state === 'error' || state === 'form' ? 'text-red-300' : 'text-ds-success'}`}>{typeof message === 'string' ? message : message.message}</p>
         ) : null}
 
         {state === 'done' || state === 'error' ? (

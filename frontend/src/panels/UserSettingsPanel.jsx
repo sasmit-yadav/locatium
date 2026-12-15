@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleUser, Mail, ShieldCheck, CalendarClock, Database } from 'lucide-react';
@@ -18,6 +19,7 @@ function InfoRow({ icon: Icon, label, value }) {
 }
 
 export function UserSettingsPanel() {
+  const t = useT();
   const queryClient = useQueryClient();
   const [draftName, setDraftName] = useState(null);
   const [formError, setFormError] = useState('');
@@ -58,9 +60,8 @@ export function UserSettingsPanel() {
     <div className="flex h-full flex-col">
       <div className="border-b border-ds-border-subtle p-4">
         <div className="flex items-center gap-2 text-ds-title text-ds-text-primary">
-          <CircleUser size={16} className="text-ds-accent" /> Workspace &amp; profile
-        </div>
-        <div className="mt-1 text-xs text-ds-text-secondary">Your account details, activity, and public data coverage.</div>
+          <CircleUser size={16} className="text-ds-accent" />{t('settings.WorkspaceAmpProfile')}</div>
+        <div className="mt-1 text-xs text-ds-text-secondary">{t('settings.YourAccountDetailsActivityAndPublicDataCoverage')}</div>
       </div>
 
       <div className="scrollbar-thin min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
@@ -74,11 +75,11 @@ export function UserSettingsPanel() {
           {profile ? (
             <>
               <AccountSecurity profile={profile} />
-              {!profile.is_demo ? <InfoRow icon={Mail} label="Email" value={profile.email} /> : null}
-              <InfoRow icon={ShieldCheck} label="Role" value={profile.role} />
+              {!profile.is_demo ? <InfoRow icon={Mail} label={t('settings.Email')} value={profile.email} /> : null}
+              <InfoRow icon={ShieldCheck} label={t('settings.Role')} value={profile.role} />
               <InfoRow
                 icon={CalendarClock}
-                label="Member since"
+                label={t('settings.MemberSince')}
                 value={profile.created_at ? new Date(profile.created_at).toLocaleDateString() : 'N/A'}
               />
               <form
@@ -88,14 +89,12 @@ export function UserSettingsPanel() {
                   saveName.mutate();
                 }}
               >
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">
-                  Display name
-                  <input
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">{t('settings.DisplayName')}<input
                     value={displayName}
                     onChange={(event) => setDraftName(event.target.value)}
                     className="mt-1 h-9 w-full rounded-md border border-ds-border-subtle bg-ds-surface-raised px-2 text-sm font-semibold text-ds-text-primary outline-none focus:border-ds-accent"
                     maxLength={80}
-                    placeholder="How should LOCATIUM address you?"
+                    placeholder={t('settings.HowShouldLocatiumAddressYou')}
                   />
                 </label>
                 {formError ? <p className="mt-2 text-[11px] text-ds-danger">{formError}</p> : null}
@@ -104,7 +103,7 @@ export function UserSettingsPanel() {
                   disabled={saveName.isPending}
                   className="mt-2 rounded-md bg-ds-accent px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-60"
                 >
-                  {saveName.isPending ? 'Saving…' : 'Save name'}
+                  {saveName.isPending ? t('settings.Saving') : t('settings.SaveName')}
                 </button>
               </form>
             </>
@@ -112,33 +111,32 @@ export function UserSettingsPanel() {
         </section>
 
         <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-3">
-          <div className="text-xs font-bold uppercase tracking-[0.17em] text-ds-text-secondary">Activity</div>
+          <div className="text-xs font-bold uppercase tracking-[0.17em] text-ds-text-secondary">{t('settings.Activity')}</div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <div className="rounded-lg bg-ds-surface-sunken p-3">
               <div className="text-lg font-bold text-ds-text-primary">{statsQuery.data?.analyses ?? 0}</div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">Zones analyzed</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">{t('settings.ZonesAnalyzed')}</div>
             </div>
             <div className="rounded-lg bg-ds-surface-sunken p-3">
               <div className="text-lg font-bold text-ds-text-primary">{statsQuery.data?.reportsGenerated ?? 0}</div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">Reports generated</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">{t('settings.ReportsGenerated')}</div>
             </div>
             <div className="rounded-lg bg-ds-surface-sunken p-3">
               <div className="text-lg font-bold text-ds-text-primary">{statsQuery.data?.favorites ?? 0}</div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">Bookmarked</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">{t('settings.Bookmarked')}</div>
             </div>
             <div className="rounded-lg bg-ds-surface-sunken p-3">
               <div className="text-lg font-bold text-ds-text-primary">
                 {statsQuery.data ? `${statsQuery.data.savedSearches}/${statsQuery.data.savedSearchLimit}` : '0/5'}
               </div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">Saved views</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ds-text-secondary">{t('settings.SavedViews')}</div>
             </div>
           </div>
         </section>
 
         <section className="rounded-lg border border-ds-border-subtle bg-ds-surface-raised p-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.17em] text-ds-text-secondary">
-            <Database size={14} className="text-ds-accent" /> Data transparency
-          </div>
+            <Database size={14} className="text-ds-accent" />{t('settings.DataTransparency')}</div>
           <p className="mt-2 text-[11px] leading-5 text-ds-text-tertiary">
             Scoring {transparencyQuery.data?.scoringVersion || '—'} · ranking {transparencyQuery.data?.opportunityVersion || '—'}
           </p>
@@ -152,7 +150,7 @@ export function UserSettingsPanel() {
               <div className="rounded-lg bg-ds-surface-sunken p-2">Market deals {coverage.marketTransactions ?? '—'}</div>
             </div>
           ) : (
-            <p className="mt-2 text-xs text-ds-text-secondary">Coverage stats unavailable until PostGIS is ready.</p>
+            <p className="mt-2 text-xs text-ds-text-secondary">{t('settings.CoverageStatsUnavailableUntilPostgisIsReady')}</p>
           )}
           <p className="mt-2 text-[11px] leading-5 text-ds-text-tertiary">
             Land prices are current collector-rate + comps bands. The copilot falls back when the LLM is unavailable

@@ -65,6 +65,17 @@ function resolveStatus(err) {
   return Number.isInteger(code) && code >= 400 && code <= 599 ? code : 500;
 }
 
+const PUBLIC_ERROR_CODES = new Map([
+  ['Invalid email or password', 'invalidCredentials'],
+  ['This link is invalid or has expired', 'expiredLink'],
+  ['Location is outside the supported Haryana districts', 'outsideCoverage'],
+  ['An account with this email already exists', 'emailExists'],
+  ['Please accept the Terms of Use and Privacy Policy', 'acceptTerms'],
+  ['Scheduled email alerts are paused.', 'alertsPaused'],
+  ['Email is required', 'emailRequired'],
+  ['Invalid email format', 'emailRequired'],
+]);
+
 function errorHandler(err, req, res, _next) {
   const status = err instanceof AppError ? err.statusCode : resolveStatus(err);
   const isClientError = status < 500;
@@ -84,7 +95,10 @@ function errorHandler(err, req, res, _next) {
   };
   if (req?.requestId) body.requestId = req.requestId;
   if (err?.details !== undefined) body.details = err.details;
-  if (err?.code) body.code = err.code;
+  const publicCode = PUBLIC_ERROR_CODES.get(err?.message);
+  if (publicCode) body.code = publicCode;
+  else if (/^Password must be at least/.test(err?.message || '')) body.code = 'passwordLength';
+  else if (err?.code) body.code = err.code;
   res.status(status).json(body);
 }
 

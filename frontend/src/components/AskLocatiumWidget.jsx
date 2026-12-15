@@ -66,6 +66,7 @@ const STARTER_CHIPS = [
 ];
 
 function MethodChip({ method }) {
+  const t = useT();
   if (!method) return null;
   const map = {
     llm: 'AI copilot · grounded',
@@ -78,26 +79,27 @@ function MethodChip({ method }) {
   };
   return (
     <span className="rounded bg-white/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-ds-text-tertiary">
-      {map[method] || method}
+      {t('copilot.method.' + (Object.hasOwn(map, method) ? method : 'error'))}
     </span>
   );
 }
 
 function ScoreCard({ scored }) {
+  const t = useT();
   if (!scored?.overallScore && scored?.overallScore !== 0) return null;
   return (
     <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-xl border border-ds-border-subtle bg-ds-surface-raised p-2 text-[11px]">
       <div>
-        <div className="text-ds-text-tertiary">Score</div>
+        <div className="text-ds-text-tertiary">{t('ui.Score')}</div>
         <div className="text-base font-semibold text-ds-accent">{scored.overallScore}/100</div>
       </div>
       <div>
-        <div className="text-ds-text-tertiary">Verdict</div>
+        <div className="text-ds-text-tertiary">{t('ui.Verdict')}</div>
         <div className="font-medium text-ds-text-primary">{scored.verdict || '—'}</div>
       </div>
       {scored.landValue?.estimatedPerSqYardInr ? (
         <div className="col-span-2">
-          <div className="text-ds-text-tertiary">Est. land</div>
+          <div className="text-ds-text-tertiary">{t('ui.EstLand')}</div>
           <div className="font-medium">
             ₹{Number(scored.landValue.estimatedPerSqYardInr).toLocaleString('en-IN')}/sq yd
             {scored.landValue.circleRatePerSqYardInr
@@ -146,7 +148,7 @@ export function AskLocatiumWidget() {
   const [open, setOpen] = useState(false);
   useEffect(() => useDashboardStore.subscribe((state, previous) => {
     if (window.innerWidth < 1280 && !state.rightCollapsed &&
-        (previous.rightCollapsed || previous.selectedLocation !== state.selectedLocation)) {
+        (previous.rightCollapsed || previous.selectedLocation !== state.selectedLocation || previous.activeInspectorTab !== state.activeInspectorTab)) {
       setOpen(false);
     }
   }), []);
@@ -161,10 +163,11 @@ export function AskLocatiumWidget() {
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState('');
   const [session, setSession] = useState({});
-  const siteLang = useLangStore.getState().lang;
+  const siteLang = useLangStore((state) => state.lang);
   const [messages, setMessages] = useState(() => [
     {
       role: 'assistant',
+      greeting: true,
       text: GREETING[siteLang] || GREETING.en,
       method: null,
       actions: [],
@@ -183,7 +186,7 @@ export function AskLocatiumWidget() {
   const [speakReplies, setSpeakReplies] = useState(false);
   const [speakingNow, setSpeakingNow] = useState(false);
   // Follows the site language when Hindi is chosen; "auto" otherwise mirrors how you write.
-  const [langPref, setLangPref] = useState(() => (siteLang === 'hi' ? 'hi' : 'auto')); // auto | en | hi
+  const [langPref, setLangPref] = useState('auto'); // auto | en | hi
   const [voiceError, setVoiceError] = useState('');
   const canRecord = isRecordingSupported();
   const canSpeak = isSpeechSupported();
@@ -274,7 +277,7 @@ export function AskLocatiumWidget() {
         .flatMap((message) => message.opportunities || [])
         .filter((zone) => !ids.size || ids.has(zone.id));
       const csvRows = [
-        ['Zone', 'District', 'Opportunity score', 'Zone ID'],
+        [t('detail.Zone'), 'District', 'Opportunity score', 'Zone ID'],
         ...rows.map((zone) => [zone.name, zone.district, zone.opportunityScore, zone.id]),
       ];
       const csv = csvRows
@@ -302,7 +305,7 @@ export function AskLocatiumWidget() {
           lng: params.lng,
           lat: params.lat,
           zoom: params.zoom || 13,
-          name: 'Land-price band',
+          name: t('detail.LandPriceBand'),
           type: 'Ask LOCATIUM',
           feature: params.zoneId ? { investorZoneId: params.zoneId, id: params.zoneId } : null,
         });
@@ -366,7 +369,7 @@ export function AskLocatiumWidget() {
       const next = [...prev];
       const m = next[msgIdx];
       if (!m) return prev;
-      next[msgIdx] = { ...m, actionNote: 'Working…' };
+      next[msgIdx] = { ...m, actionNote: t('voice.Working') };
       return next;
     });
 
@@ -423,11 +426,11 @@ export function AskLocatiumWidget() {
       try {
         const blob = await rec.stop();
         const result = await transcribeAudio(blob, {
-          language: langPref === 'auto' ? undefined : langPref,
+          language: langPref === 'auto' ? siteLang : langPref,
         });
         const text = String(result.text || '').trim();
         if (!text) {
-          setVoiceError('Did not catch that — try again.');
+          setVoiceError(t('voice.DidNotCatchThatTryAgain'));
           return;
         }
         // Send straight through: for a voice user, transcribe-then-ask should feel like one action.
@@ -479,12 +482,7 @@ export function AskLocatiumWidget() {
     ]);
   }
 
-  const PHASE_LABELS = {
-    understanding: 'Understanding your ask…',
-    rewritten: 'Resolving what you referred to…',
-    grounded: 'Reading live scores & rates…',
-    stream_interrupted: 'Connection hiccup — finishing up…',
-  };
+
 
   async function submit(text) {
     const query = String(text || input).trim();
@@ -528,7 +526,7 @@ export function AskLocatiumWidget() {
       { role: 'assistant', text: '', streaming: true, actions: [], followUps: [] },
     ]);
     setBusy(true);
-    setPhase(PHASE_LABELS.understanding);
+    setPhase('understanding');
 
     if (abortRef.current) abortRef.current.abort();
     abortRef.current = new AbortController();
@@ -560,11 +558,11 @@ export function AskLocatiumWidget() {
           district: session?.state?.district,
           history,
           session,
-          language: langPref === 'auto' ? undefined : langPref,
+          language: langPref === 'auto' ? siteLang : langPref,
         },
         {
           signal: abortRef.current.signal,
-          onStatus: (phase) => setPhase(PHASE_LABELS[phase] || 'Working…'),
+          onStatus: (phase) => setPhase(phase),
           onMeta: (meta) => {
             // Cards, map actions and chips can render before the prose finishes.
             patchLast({
@@ -730,9 +728,7 @@ export function AskLocatiumWidget() {
                 <Sparkles size={16} className="text-ds-accent" />
                 <div className="whitespace-nowrap text-sm font-semibold text-ds-text-primary">{t('copilot.launcher')}</div>
                 {panel.compact || (panel.style && panel.style.width < 400) ? null : (
-                  <span className="rounded-full bg-ds-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ds-accent">
-                    Copilot
-                  </span>
+                  <span className="rounded-full bg-ds-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ds-accent">{t('detail.Copilot')}</span>
                 )}
               </div>
               <div className="mt-1 flex items-center gap-1 text-[11px] text-ds-text-tertiary">
@@ -751,7 +747,7 @@ export function AskLocatiumWidget() {
                 title="Answer language — Auto matches how you write"
               >
                 <Languages size={14} />
-                {langPref === 'auto' ? 'Auto' : langPref === 'hi' ? 'हिं' : 'EN'}
+                {langPref === 'auto' ? t('ui.SiteLanguage') : langPref === 'hi' ? 'हिंदी' : 'English'}
               </button>
               {canSpeak ? (
                 <button
@@ -818,7 +814,7 @@ export function AskLocatiumWidget() {
                     </div>
                   ) : null}
                   <p className="whitespace-pre-wrap">
-                    <InlineMarkdown text={m.text} />
+                    <InlineMarkdown text={m.greeting ? GREETING[siteLang] || GREETING.en : m.text} />
                     {m.streaming ? (
                       <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-ds-accent align-middle" />
                     ) : null}
@@ -829,9 +825,7 @@ export function AskLocatiumWidget() {
                     </p>
                   ) : null}
                   {m.partial ? (
-                    <p className="mt-1.5 text-[10px] leading-4 text-ds-text-tertiary">
-                      Some lookups were still running — ask again for the fuller picture.
-                    </p>
+                    <p className="mt-1.5 text-[10px] leading-4 text-ds-text-tertiary">{t('detail.SomeLookupsWereStillRunningAskAgainForTheFullerPicture')}</p>
                   ) : null}
                   {m.role === 'assistant' ? <ScoreCard scored={m.scoredLocation} /> : null}
                   {m.role === 'assistant' ? (
@@ -902,7 +896,7 @@ export function AskLocatiumWidget() {
                           onClick={() => submit(s)}
                           className="rounded-full border border-ds-border-subtle bg-ds-surface-raised px-2.5 py-1 text-[11px] text-ds-text-secondary hover:border-ds-accent hover:text-ds-accent"
                         >
-                          {m.followUpLabels?.[i] || s}
+                          {m.greeting ? starterLabels(siteLang, [s])?.[0] || s : m.followUpLabels?.[i] || s}
                         </button>
                       ))}
                     </div>
@@ -930,7 +924,7 @@ export function AskLocatiumWidget() {
             {busy ? (
               <div className="flex items-center gap-2 text-xs text-ds-text-tertiary">
                 <Loader2 size={14} className="animate-spin text-ds-accent" />
-                {phase || 'Working…'}
+                {(phase && t('copilot.phase.' + phase)) || t('voice.Working')}
               </div>
             ) : null}
           </div>
@@ -956,7 +950,7 @@ export function AskLocatiumWidget() {
                 }}
                 placeholder={
                   recording
-                    ? 'Listening… tap the square to finish'
+                    ? t('voice.ListeningTapTheSquareToFinish')
                     : t('copilot.placeholder')
                 }
                 className="min-w-0 flex-1 resize-none rounded-xl border border-ds-border-default bg-ds-surface-base px-3 py-2 text-sm text-ds-text-primary outline-none placeholder:text-ds-text-tertiary focus:border-ds-accent"
@@ -972,8 +966,8 @@ export function AskLocatiumWidget() {
                       ? 'animate-pulse border-red-500 bg-red-500 text-white'
                       : 'border-ds-border-default bg-ds-surface-raised text-ds-accent hover:border-ds-accent'
                   }`}
-                  aria-label={recording ? 'Stop recording' : 'Ask with your voice'}
-                  title={recording ? 'Stop and send' : 'Ask with your voice'}
+                  aria-label={recording ? t('voice.StopRecording') : t('voice.AskWithYourVoice')}
+                  title={recording ? t('voice.StopAndSend') : t('voice.AskWithYourVoice')}
                 >
                   {transcribing ? (
                     <Loader2 size={16} className="animate-spin" />
@@ -999,11 +993,11 @@ export function AskLocatiumWidget() {
             <div className="mt-1.5 flex items-center gap-2 text-[10px] text-ds-text-tertiary">
               <MessageCircle size={11} />
               {recording
-                ? 'Recording — speak naturally'
+                ? t('detail.RecordingSpeakNaturally')
                 : transcribing
-                  ? 'Converting speech to text…'
+                  ? t('detail.ConvertingSpeechToText')
                   : speakingNow
-                    ? 'Reading the answer aloud…'
+                    ? t('detail.ReadingTheAnswerAloud')
                     : t('copilot.enterHint')}
             </div>
           </form>

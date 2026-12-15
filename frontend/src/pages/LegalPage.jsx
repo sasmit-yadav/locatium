@@ -1,3 +1,6 @@
+import { useLang, useT } from '../i18n';
+import { LegalHindi } from './LegalHindi';
+import { LanguageControl } from '../components/ui/LanguageControl';
 import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATOR_NAME } from '../config/legal';
 
 /**
@@ -185,16 +188,19 @@ function Privacy() {
 }
 
 export function LegalPage({ page }) {
+  const lang = useLang();
+  const t = useT();
   return (
     <div className="min-h-screen overflow-y-auto bg-ds-surface-base">
+      <div className="flex items-center justify-between gap-3 p-3"><a href="/" aria-label="LOCATIUM"><img src="/favicon.svg" width="40" height="30" alt="LOCATIUM" /></a><LanguageControl /></div>
       <main className="mx-auto max-w-2xl px-5 py-10">
         <a href="/" className="text-xs font-semibold text-ds-accent-text hover:underline">
-          ← Back to LOCATIUM
+          {t('account.backToApp')}
         </a>
-        <div className="mt-4">{page === 'privacy' ? <Privacy /> : <Terms />}</div>
+        <div className="mt-4">{lang === 'hi' ? <LegalHindi page={page} /> : page === 'privacy' ? <Privacy /> : <Terms />}</div>
         <p className="mt-10 border-t border-ds-border-subtle pt-4 text-xs text-ds-text-tertiary">
-          <a href="/terms" className="hover:underline">Terms of Use</a> ·{' '}
-          <a href="/privacy" className="hover:underline">Privacy Policy</a>
+          <a href="/terms" className="hover:underline">{t('legal.terms')}</a> ·{' '}
+          <a href="/privacy" className="hover:underline">{t('legal.privacy')}</a>
         </p>
       </main>
     </div>

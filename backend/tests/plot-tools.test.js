@@ -6,6 +6,28 @@ const { buildPlotSummary, scoreWord } = require('../src/services/plot-summary.se
 const { renderPlotReport } = require('../src/services/plot-report.service');
 const { normalizePlotStatus, summarizeZoneInventory } = require('../src/services/plot-inventory.service');
 const { plotReportCost } = require('../src/controllers/analysis.controller');
+const { AppError, errorHandler } = require('../src/middleware/error.middleware');
+
+test('public API errors retain their meaning and expose a stable translation code', () => {
+  const cases = [
+    [AppError.unauthorized('Invalid email or password'), 'invalidCredentials'],
+    [AppError.badRequest('Location is outside the supported Haryana districts'), 'outsideCoverage'],
+    [AppError.badRequest('This link is invalid or has expired'), 'expiredLink'],
+  ];
+  for (const [error, code] of cases) {
+    let body;
+    let status;
+    const response = {
+      status(value) { status = value; return this; },
+      json(value) { body = value; },
+    };
+    errorHandler(error, { requestId: 'translation-test' }, response);
+    assert.equal(status, error.statusCode);
+    assert.equal(body.error, error.message);
+    assert.equal(body.code, code);
+    assert.equal(body.requestId, 'translation-test');
+  }
+});
 
 test('PDF cost uses the buyer scenario even when reference pricing is absent', () => {
   const summary = { land: {} };
