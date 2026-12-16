@@ -9,6 +9,7 @@
  */
 
 const { speakInr } = require('../assistant-reply.service');
+const { buildTrustSection } = require('../trust-summary');
 const { getBackend } = require('./backend');
 const { compactScore, compactOpportunity, DILIGENCE_STEPS } = require('../assistant-grounding.service');
 const { affordableArea } = require('../assistant-budget.service');
@@ -147,7 +148,27 @@ async function scoreLocation(args, ctx) {
       : null,
     strengths: (s.insights?.strengths || []).slice(0, 2).map((x) => short(x, 120)),
     risks: (s.insights?.cautions || []).slice(0, 3).map((x) => short(x, 130)),
+    ...officialChecks(raw?.trust, sector),
     missing,
+  };
+}
+
+/**
+ * Register facts (DTCP licence, regularised colonies, IBBI, CGWB, BMTPC, RERA link) with the
+ * agency that publishes each, so the reply can cite them, plus what no public register shows.
+ */
+function officialChecks(trust, sector) {
+  if (!trust || !trust.available) return {};
+  const { facts, unknowns } = buildTrustSection(trust, { lang: 'en', sector });
+  return {
+    official_checks: facts.map((f) => ({
+      fact: short(f.text, 220),
+      ...(f.detail ? { note: short(f.detail, 120) } : {}),
+      source: f.source?.agency || f.source?.name || null,
+      ...(f.possibleMatch ? { possible_match_only: true } : {}),
+      ...(f.link ? { link: f.link } : {}),
+    })),
+    not_known_from_public_records: unknowns.map((u) => short(u, 140)),
   };
 }
 

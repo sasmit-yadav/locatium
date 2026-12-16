@@ -6,6 +6,7 @@
  */
 const buyerChecklist = require('../config/buyer-checklist');
 const FEES = require('../config/haryana-acquisition-fees');
+const { buildTrustSection } = require('./trust-summary');
 
 const SECTOR_WORD = {
   en: { industrial: 'a factory or warehouse', commercial: 'a shop or office', residential: 'housing', agricultural: 'farming' },
@@ -161,6 +162,8 @@ function buildPlotSummary(result, { lang = 'en' } = {}) {
   }
   if (land.estimatePerSqYd && (land.confidence === 'low' || land.salesUsed <= 2)) watch.push(t.priceUncertain);
 
+  const { facts, unknowns } = buildTrustSection(result?.trust, { lang: L, sector });
+
   return {
     lang: L,
     score: result?.overallScore ?? null,
@@ -172,6 +175,8 @@ function buildPlotSummary(result, { lang = 'en' } = {}) {
     good: good.slice(0, 5),
     watch: watch.slice(0, 5),
     land,
+    facts,
+    unknowns,
     checklist: buyerChecklist.map((c) => ({ key: c.key, ...c[L], url: c.url, portal: c.portal })),
   };
 }

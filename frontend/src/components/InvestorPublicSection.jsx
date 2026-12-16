@@ -415,7 +415,7 @@ export function InvestorPublicSection({
               <MethodBadge
                 method={zone.mlAdjusted && !zone.mlExperimental ? 'ml' : 'heuristic'}
                 fallback={zone.mlMethod === 'unavailable'}
-                experimentalScore={zone.mlExperimental ? zone.mlScore : null}
+                experimentalScore={zone.mlExperimental && zone.mlMethod !== 'zone_outcomes_synthetic' ? zone.mlScore : null}
               />
             ) : null}
           </div>

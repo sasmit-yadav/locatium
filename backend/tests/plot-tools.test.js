@@ -81,7 +81,10 @@ test('stamp duty follows buyer and urban/rural, on the higher of deal and circle
 
 test('registration slabs, unit conversion and EMI', () => {
   assert.equal(registrationFee(40_000), 100);
-  assert.equal(registrationFee(3_000_000), 25_000);
+  // Slabs from the official schedule (jamabandi.nic.in): ₹25–30 lakh → ₹15,000; ₹45 lakh → ₹25,000.
+  assert.equal(registrationFee(3_000_000), 15_000);
+  assert.equal(registrationFee(4_500_000), 25_000);
+  assert.equal(registrationFee(8_500_000), 45_000);
   assert.equal(registrationFee(90_000_000), 50_000);
   assert.equal(toSqYd(1, 'acre'), 4840);
   assert.equal(Math.round(toSqYd(900, 'sqft')), 100);
@@ -131,7 +134,8 @@ test('plot summary is plain, bilingual and built only from measured values', () 
   assert.ok(en.watch.some((w) => w.includes('Forest land 2.1 km')));
   assert.equal(en.good.length, hi.good.length, 'both languages say the same things');
   assert.equal(en.watch.length, hi.watch.length);
-  assert.equal(en.checklist.length, 9);
+  assert.equal(en.checklist.length, 13);
+  assert.ok(en.checklist.every((c) => !c.url || !/igrharyana/.test(c.url)), 'no links to the dead igrharyana domain');
   assert.ok(en.checklist.every((c) => c.title && c.detail));
   assert.ok(en.land.source.verifyUrl.startsWith('https://'));
 });

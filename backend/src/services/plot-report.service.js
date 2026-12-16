@@ -36,6 +36,10 @@ const LABELS = {
     noLoan: 'Loan excluded from this calculation.',
     emi: (e, y) => `Loan EMI about ${e} per month for ${y} years`,
     checklist: 'Before you pay anything — check these',
+    official: 'Official records checked',
+    unknown: 'What we could not check',
+    checked: 'checked',
+    possible: 'Possible match only',
     none: 'Nothing notable found.',
     disclaimer:
       'LOCATIUM is a screening tool, not legal or investment advice. Figures come from official map layers and published circle rates and can be out of date. Always verify the land record, title and approvals with the authorities and a lawyer before buying.',
@@ -62,6 +66,10 @@ const LABELS = {
     noLoan: 'इस गणना में लोन शामिल नहीं है।',
     emi: (e, y) => `लोन की EMI लगभग ${e} प्रति माह, ${y} साल के लिए`,
     checklist: 'कोई भी पैसा देने से पहले — ये जाँचें',
+    official: 'सरकारी रिकॉर्ड जो जाँचे गए',
+    unknown: 'जो हम नहीं जाँच सके',
+    checked: 'जाँचा',
+    possible: 'सिर्फ़ संभावित मिलान',
     none: 'कोई खास बात नहीं मिली।',
     disclaimer:
       'LOCATIUM एक शुरुआती जाँच का साधन है, कानूनी या निवेश सलाह नहीं। आँकड़े सरकारी नक्शों और प्रकाशित सर्कल रेट से हैं और पुराने हो सकते हैं। खरीदने से पहले ज़मीन का रिकॉर्ड, मालिकाना हक़ और मंज़ूरियाँ सरकारी दफ़्तर और वकील से ज़रूर जाँचें।',
@@ -153,6 +161,28 @@ function renderPlotReport(summary, { cost = null, place = null } = {}) {
       doc.y,
       { width: W - 14 }
     );
+  }
+
+  if ((summary.facts || []).length) {
+    heading(lab.official, COLORS.accent);
+    const toneColor = { good: COLORS.good, watch: COLORS.watch, info: COLORS.accent };
+    for (const f of summary.facts) {
+      ensure(44);
+      const y = doc.y;
+      doc.circle(left + 5, y + 6, 2.6).fill(toneColor[f.tone] || COLORS.accent);
+      doc.font('r').fontSize(10.5).fillColor(COLORS.ink).text(f.text, left + 14, y, { width: W - 14 });
+      if (f.detail) doc.font('r').fontSize(9).fillColor(COLORS.muted).text(f.detail, left + 14, doc.y, { width: W - 14 });
+      const s = f.source || {};
+      const when = s.fetchedAt ? ` · ${lab.checked} ${String(s.fetchedAt).slice(0, 10)}` : '';
+      const who = s.agency || s.name;
+      const tag = [who ? `${lab.source}: ${who}${when}` : null, f.possibleMatch ? lab.possible : null, f.link || null].filter(Boolean).join(' · ');
+      if (tag) doc.font('r').fontSize(8.5).fillColor(COLORS.muted).text(tag, left + 14, doc.y, { width: W - 14 });
+      doc.moveDown(0.3);
+    }
+  }
+  if ((summary.unknowns || []).length) {
+    heading(lab.unknown, COLORS.muted);
+    bullets(summary.unknowns, COLORS.muted);
   }
 
   if (cost) {

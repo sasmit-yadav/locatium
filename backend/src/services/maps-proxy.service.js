@@ -1,3 +1,4 @@
+const { publicPropsSql } = require('../config/private-columns');
 const { xyzToBBox3857 } = require('../utils/tile-bbox');
 const redisCache = require('./redis-cache.service');
 const memoryTileCache = require('./memory-tile-cache.service');
@@ -236,7 +237,7 @@ async function generateMvtForTable(tableId, zi, xi, yi) {
   const sql = `WITH bounds AS (
     SELECT ST_Transform(ST_MakeEnvelope(${bbox3857.minX}, ${bbox3857.minY}, ${bbox3857.maxX}, ${bbox3857.maxY}, 3857), 4326) AS geom4326
   ), candidates AS (
-    SELECT (to_jsonb(t) - 'geom') as properties,
+    SELECT ${publicPropsSql('t')} as properties,
            ST_AsMVTGeom(${geomExpr}, bounds.geom4326, 4096, 64, true) as geom
     FROM ${safeTbl} t, bounds
     WHERE t.geom && bounds.geom4326
@@ -329,7 +330,7 @@ async function getGeoJsonForBBox(layerSlug, bboxRaw) {
   const features = [];
   for (const tbl of tables) {
     const safeTbl = validateTableName(tbl);
-    const sql = `SELECT (to_jsonb(t) - 'geom') as properties, ST_AsGeoJSON(t.geom)::json as geometry FROM ${safeTbl} t WHERE ST_Intersects(t.geom, ${env}) LIMIT 2000;`;
+    const sql = `SELECT ${publicPropsSql('t')} as properties, ST_AsGeoJSON(t.geom)::json as geometry FROM ${safeTbl} t WHERE ST_Intersects(t.geom, ${env}) LIMIT 2000;`;
     try {
       const { rows } = await pool.query(sql);
       for (const r of rows) features.push({ type: 'Feature', properties: r.properties || {}, geometry: r.geometry || null });
@@ -417,7 +418,7 @@ function pickDisplayValue(attrs) {
 function buildIdentifySql(tableName, geometryType) {
   const safeTbl = validateTableName(tableName);
   const point = `ST_SetSRID(ST_MakePoint($1, $2), 4326)`;
-  const attrs = `(to_jsonb(t) - 'geom') AS attributes`;
+  const attrs = `${publicPropsSql('t')} AS attributes`;
   const bboxPrefilter = `t.geom && ST_Expand(${point}, $4)`;
 
   if (geometryType === 'point' || geometryType === 'line') {

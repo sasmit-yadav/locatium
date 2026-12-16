@@ -20,6 +20,7 @@ async function migrate() {
   const zoneFeaturesPath = path.join(__dirname, 'zone_features.sql');
   const scoringExtensionsPath = path.join(__dirname, 'scoring_extensions.sql');
   const investorExtensionsPath = path.join(__dirname, 'investor_extensions.sql');
+  const trustDataPath = path.join(__dirname, 'trust_data.sql');
   const sql = fs.readFileSync(sqlPath, 'utf8');
   const zoneFeaturesSql = fs.existsSync(zoneFeaturesPath)
     ? fs.readFileSync(zoneFeaturesPath, 'utf8')
@@ -57,6 +58,12 @@ async function migrate() {
     if (investorExtensionsSql) {
       await pool.query(investorExtensionsSql);
       console.log('Migration applied:', investorExtensionsPath);
+    }
+
+    // Official registers (DTCP, IBBI, CGWB, seismic) + feed provenance. Needs aqi_stations above.
+    if (fs.existsSync(trustDataPath)) {
+      await pool.query(fs.readFileSync(trustDataPath, 'utf8'));
+      console.log('Migration applied:', trustDataPath);
     }
 
     // Feature-store SQL depends on both extension tables above and imported GIS layers.

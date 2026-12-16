@@ -1,3 +1,4 @@
+const { publicPropsSql } = require('../config/private-columns');
 const { getPool } = require('../db/pool');
 const { AppError } = require('../middleware/error.middleware');
 const redisCache = require('./redis-cache.service');
@@ -57,7 +58,7 @@ async function queryFeaturesNearPoint(layerSlug, lat, lng, radiusMeters = 5000) 
     // Validate table name to prevent SQL injection
     const safeTableName = validateTableName(tbl);
     const sql = `
-      SELECT (to_jsonb(t) - 'geom') as properties,
+      SELECT ${publicPropsSql('t')} as properties,
              ST_AsGeoJSON(t.geom)::json as geometry,
              ST_Distance(t.geom::geography, ${pointSql}::geography) as distance_m
       FROM ${safeTableName} t
@@ -119,7 +120,7 @@ async function queryFeaturesInBbox(layerSlug, bbox) {
     // Validate table name to prevent SQL injection
     const safeTableName = validateTableName(tbl);
     const sql = `
-      SELECT (to_jsonb(t) - 'geom') as properties,
+      SELECT ${publicPropsSql('t')} as properties,
              ST_AsGeoJSON(t.geom)::json as geometry
       FROM ${safeTableName} t
       WHERE ST_Intersects(t.geom, ${env})
@@ -142,4 +143,4 @@ module.exports = {
   queryFeaturesNearPoint,
   queryMultipleLayersNearPoint,
   queryFeaturesInBbox,
-};
+};

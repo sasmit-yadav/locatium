@@ -26,7 +26,7 @@ const SITE_ID = { type: 'string', description: 'Site id like "hsiidc_boundary:18
 const TOOL_DEFS = [
   {
     name: 'score_location',
-    description: 'Score any map point: score /100, verdict, land price per sq yd, distances to highway/metro/rail/airport, zoning, risks. Use for the user\'s pin, "here", "this place".',
+    description: 'Score any map point: score /100, verdict, land price per sq yd, distances to highway/metro/rail/airport, zoning, risks, and official register checks (DTCP colony licence, regularised colonies, developer insolvency notices, groundwater block, earthquake zone, RERA link) with what public records cannot show. Use for the user\'s pin, "here", "this place".',
     parameters: {
       type: 'object',
       properties: { lat: { type: 'number' }, lng: { type: 'number' }, purpose: PURPOSE },

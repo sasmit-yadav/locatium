@@ -106,7 +106,7 @@ function calculateAcquisitionCost(input = {}) {
     ],
     total: round(total),
     loan,
-    source: { asOf: FEES.asOf, verifyUrl: FEES.verifyUrl },
+    source: { asOf: FEES.asOf, verifyUrl: FEES.verifyUrl, scheduleUrl: FEES.scheduleUrl, stampDutyVerified: FEES.stampDutyVerified },
   };
 }
 

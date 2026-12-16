@@ -13,6 +13,7 @@ const {
   computeOverallScore,
   buildScoreBreakdown,
 } = require('./scoring-engine');
+const { gatherTrustFacts } = require('./trust-facts.service');
 
 const LOCATION_LIMITS = {
   minLat: 27.3,
@@ -360,10 +361,11 @@ async function scoreLocation(input) {
   if (!(await resolveDistrictForPoint(pool, location))) {
     throw AppError.badRequest('Location is outside the supported Haryana districts');
   }
-  const [features, aqiStation, zoning] = await Promise.all([
+  const [features, aqiStation, zoning, trust] = await Promise.all([
     gatherLocationFeatures(pool, location),
     nearestStationAqi(location),
     gatherZoningContext(pool, location),
+    gatherTrustFacts(pool, location).catch(() => ({ available: false })),
   ]);
 
   const infrastructure = computeInfrastructureScore({
@@ -439,6 +441,7 @@ async function scoreLocation(input) {
     details,
     zoning,
     aqiStation,
+    trust,
     visualization: buildScoreFeature(location, overallScore, scores),
     weights,
     scoringVersion: SCORING_VERSION,

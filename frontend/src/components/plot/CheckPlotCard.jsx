@@ -8,6 +8,7 @@ import { Term } from '../ui/Term';
 import { CostCalculator } from './CostCalculator';
 import { Disclaimer } from '../ui/Disclaimer';
 import { BuyerChecklist } from './BuyerChecklist';
+import { OfficialChecks } from './OfficialChecks';
 
 const USES = ['industrial', 'commercial', 'residential', 'agricultural'];
 
@@ -146,6 +147,8 @@ export function CheckPlotCard({ location }) {
                 </p>
               ) : null}
             </div>
+
+            <OfficialChecks facts={s.facts} unknowns={s.unknowns} />
 
             <div className="mt-4 rounded-lg border border-ds-border-subtle p-3">
               <div className="flex flex-wrap items-center gap-2">

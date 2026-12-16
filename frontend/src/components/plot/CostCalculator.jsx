@@ -211,8 +211,9 @@ export function CostCalculator({ initialPrice, circleRate, onInputsChange }) {
           <p className="mt-3 text-[10px] leading-4 text-ds-text-tertiary">
             {t('cost.note', { asOf: data.source?.asOf })}{' '}
             <a href={data.source?.verifyUrl} target="_blank" rel="noreferrer" className="font-semibold text-ds-accent underline">
-              igrharyana.gov.in
+              jamabandi.nic.in
             </a>
+            {data.source?.stampDutyVerified === false ? <> {t('cost.stampEstimate')}</> : null}
           </p>
         </div>
       ) : null}

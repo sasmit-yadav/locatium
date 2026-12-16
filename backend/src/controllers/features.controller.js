@@ -1,3 +1,4 @@
+const { publicPropsSql } = require('../config/private-columns');
 const { getPool } = require('../db/pool');
 const { AppError } = require('../middleware/error.middleware');
 const postgisRegistry = require('../config/postgis-registry');
@@ -60,7 +61,7 @@ const DEFAULT_SEARCH_TABLES = [
 ];
 const textColumnsCache = new Map();
 const NAME_FIELDS_BY_TABLE = {
-  hospitals: ['hospital_name', 'hospital_n', 'name', 'owner_name'],
+  hospitals: ['hospital_name', 'hospital_n', 'name'],
   govt_school: ['school_name', 'school_nam', 'name', 'udisecode', 'school_code'],
   pm_shri_and_sanskriti_school: ['school_name', 'school_nam', 'name', 'school_code'],
   haryana_police_public_schools_point: ['school_name', 'school_nam', 'name', 'objectid'],
@@ -300,7 +301,7 @@ async function searchFeatures(req, res) {
     const searchExpression = buildSearchExpression(searchColumns);
     const sql = `
       SELECT
-        (to_jsonb(t) - 'geom') as properties,
+        ${publicPropsSql('t')} as properties,
         ST_AsGeoJSON(
           CASE
             WHEN GeometryType(t.geom) IN ('POINT', 'MULTIPOINT') THEN t.geom
@@ -363,7 +364,7 @@ async function findNearby(req, res) {
       // Facility proximity is for points / stations — skip heavy polygon nets.
       if (cfg?.geometryType === 'polygon' || cfg?.heavy) continue;
       const sql = `
-        SELECT (to_jsonb(t) - 'geom') as properties,
+        SELECT ${publicPropsSql('t')} as properties,
                ST_AsGeoJSON(t.geom)::json as geometry,
                ST_Distance(t.geom::geography, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography) as distance_m
         FROM ${safeTbl} t
@@ -418,7 +419,7 @@ async function getFeatureDetail(req, res) {
     for (const tbl of tables) {
       const safeTbl = validateTableName(tbl);
       const sql = `
-        SELECT (to_jsonb(t) - 'geom') AS properties,
+        SELECT ${publicPropsSql('t')} AS properties,
                ST_AsGeoJSON(t.geom)::json AS geometry
         FROM ${safeTbl} t
         WHERE COALESCE(
@@ -521,7 +522,7 @@ async function queryWithinBounds(req, res) {
     const tables = postgisRegistry.getTablesForLayer(key);
     for (const tbl of tables) {
       const safeTbl = validateTableName(tbl);
-      const sql = `SELECT (to_jsonb(t) - 'geom') as properties, ST_AsGeoJSON(t.geom)::json as geometry FROM ${safeTbl} t WHERE ST_Intersects(t.geom, ${env}) LIMIT 200`;
+      const sql = `SELECT ${publicPropsSql('t')} as properties, ST_AsGeoJSON(t.geom)::json as geometry FROM ${safeTbl} t WHERE ST_Intersects(t.geom, ${env}) LIMIT 200`;
       try {
         const { rows } = await pool.query(sql);
         for (const r of rows) {
@@ -609,7 +610,7 @@ async function resolveZoneAnchor(pool, { zoneId, lng, lat }) {
     for (const col of ['id', 'objectid', 'gid']) {
       try {
         const { rows } = await pool.query(
-          `SELECT (to_jsonb(t) - 'geom') as properties,
+          `SELECT ${publicPropsSql('t')} as properties,
                   ST_X(ST_PointOnSurface(t.geom)) AS lng,
                   ST_Y(ST_PointOnSurface(t.geom)) AS lat
            FROM ${safeTbl} t
@@ -650,7 +651,7 @@ async function resolveZoneAnchor(pool, { zoneId, lng, lat }) {
     for (const col of ['id', 'objectid']) {
       try {
         const { rows } = await pool.query(
-          `SELECT (to_jsonb(t) - 'geom') as properties,
+          `SELECT ${publicPropsSql('t')} as properties,
                   ST_X(ST_PointOnSurface(t.geom)) AS lng,
                   ST_Y(ST_PointOnSurface(t.geom)) AS lat
            FROM ${safeTbl} t
@@ -746,7 +747,7 @@ async function getZoneFacilitiesByType(req, res) {
     if (cfg?.heavy || cfg?.geometryType === 'polygon') continue;
     const safeTbl = validateTableName(tbl);
     const sql = `
-      SELECT (to_jsonb(t) - 'geom') as properties,
+      SELECT ${publicPropsSql('t')} as properties,
              ST_AsGeoJSON(t.geom)::json as geometry,
              ST_Distance(t.geom::geography, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography) as distance_m
       FROM ${safeTbl} t
@@ -815,7 +816,7 @@ async function getFeaturesByBbox(req, res) {
   const safeTbl = validateTableName(tableId);
   const env = `ST_MakeEnvelope(${bbox.minX}, ${bbox.minY}, ${bbox.maxX}, ${bbox.maxY}, 4326)`;
 
-  const sql = `SELECT (to_jsonb(t) - 'geom') as properties, ST_AsGeoJSON(t.geom)::json as geometry
+  const sql = `SELECT ${publicPropsSql('t')} as properties, ST_AsGeoJSON(t.geom)::json as geometry
     FROM ${safeTbl} t
     WHERE ST_Intersects(t.geom, ${env})
     LIMIT ${limit}`;
