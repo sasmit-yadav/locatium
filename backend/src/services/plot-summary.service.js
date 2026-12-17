@@ -88,6 +88,59 @@ const T = {
   },
 };
 
+const num = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/**
+ * Numbers for the card's charts (score ring, distance strip, facility tiles). The card
+ * translates the keys; every value is a measured metric, never derived text.
+ * Distance tone: "watch" for hazards that are close (same thresholds as the watch list).
+ */
+function buildVisual(result) {
+  const d = result?.details || {};
+  const acc = d.accessibility?.metrics || {};
+  const inf = d.infrastructure?.metrics || {};
+  const env = d.environmentalRisk?.metrics || {};
+  const zone = d.zoneCompatibility?.metrics || {};
+  const sc = result?.scores || {};
+  const scores = [
+    ['accessibility', sc.accessibility],
+    ['infrastructure', sc.infrastructure],
+    ['zone', sc.zoneCompatibility ?? sc.zoneSuitability],
+    ['environment', sc.environmentalRisk],
+  ]
+    .filter(([, v]) => num(v) != null)
+    .map(([key, v]) => ({ key, value: Math.round(num(v)) }));
+
+  const places = [
+    ['road', acc.nearestRoadKm, 'good'],
+    ['metro', acc.nearestMetroKm, 'good'],
+    ['rail', acc.nearestRailKm, 'good'],
+    ['town', acc.nearestMunicipalBoundaryKm, 'good'],
+    ['estate', zone.nearestIndustrialZoneKm, 'good'],
+    ['airport', acc.nearestAirportKm, 'good'],
+    ['forest', env.nearestForestKm, num(env.nearestForestKm) != null && num(env.nearestForestKm) <= 3 ? 'watch' : 'info'],
+    ['water', env.nearestWaterBodyKm, num(env.nearestWaterBodyKm) != null && num(env.nearestWaterBodyKm) <= 0.5 ? 'watch' : 'info'],
+    ['lowLying', env.nearestLowLyingAreaKm, num(env.nearestLowLyingAreaKm) != null && num(env.nearestLowLyingAreaKm) <= 2 ? 'watch' : 'info'],
+  ];
+  const distances = places
+    .filter(([, km]) => num(km) != null && num(km) <= 100)
+    .map(([key, km, tone]) => ({ key, km: Math.round(num(km) * 100) / 100, tone }))
+    .sort((a, b) => a.km - b.km);
+
+  return {
+    scores,
+    distances,
+    counts: {
+      hospitals: num(inf.hospitals),
+      schools: num(inf.schools),
+    },
+    insideHsiidc: Boolean(result?.zoning?.insideHsiidc),
+    groundwater: result?.trust?.groundwater?.category
+      ? { category: result.trust.groundwater.category, block: result.trust.groundwater.block }
+      : null,
+  };
+}
+
 function buildPlotSummary(result, { lang = 'en' } = {}) {
   const L = lang === 'hi' ? 'hi' : 'en';
   const t = T[L];
@@ -175,6 +228,7 @@ function buildPlotSummary(result, { lang = 'en' } = {}) {
     good: good.slice(0, 5),
     watch: watch.slice(0, 5),
     land,
+    visual: buildVisual(result),
     facts,
     unknowns,
     checklist: buyerChecklist.map((c) => ({ key: c.key, ...c[L], url: c.url, portal: c.portal })),

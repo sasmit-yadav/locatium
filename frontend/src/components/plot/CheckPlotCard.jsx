@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Download, Loader2, MapPin } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Download, Loader2, MapPin } from 'lucide-react';
 import { downloadPlotReport, getPlotSummary } from '../../services/plot';
 import { useLang, useT } from '../../i18n';
-import { ScoreWord } from '../ui/ScoreWord';
 import { Term } from '../ui/Term';
 import { CostCalculator } from './CostCalculator';
 import { Disclaimer } from '../ui/Disclaimer';
 import { BuyerChecklist } from './BuyerChecklist';
 import { OfficialChecks } from './OfficialChecks';
+import { DistanceLadder, FactTiles, PriceBar, ScoreOverview } from './PlotVisuals';
 
 const USES = ['industrial', 'commercial', 'residential', 'agricultural'];
 
@@ -107,31 +107,42 @@ export function CheckPlotCard({ location }) {
           <p className="mt-4 rounded-lg bg-ds-danger-subtle px-3 py-2 text-sm text-ds-danger">{t(query.error?.code === 'outsideCoverage' || /outside the supported Haryana/i.test(query.error?.message) ? 'check.outside' : 'check.error')}</p>
         ) : s ? (
           <>
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <h3 className="text-base font-bold leading-6 text-ds-text-primary">{s.headline}</h3>
-              <div className="shrink-0 text-right">
-                <div className="text-2xl font-black tabular-nums text-ds-text-primary">
-                  {s.score}
-                  <span className="text-xs font-semibold text-ds-text-tertiary">/100</span>
-                </div>
-                <ScoreWord score={s.score} />
-              </div>
-            </div>
+            <ScoreOverview score={s.score} headline={s.headline} scores={s.visual?.scores} />
+            <FactTiles counts={s.visual?.counts} groundwater={s.visual?.groundwater} />
 
-            <div className="mt-4">
-              <div className="mb-1.5 text-xs font-bold text-ds-success">{t('check.good')}</div>
-              <List items={s.good} tone="text-ds-success" icon={CheckCircle2} empty={t('check.none')} />
-            </div>
-            <div className="mt-3">
-              <div className="mb-1.5 text-xs font-bold text-ds-warning">{t('check.watch')}</div>
-              <List items={s.watch} tone="text-ds-warning" icon={AlertTriangle} empty={t('check.none')} />
-            </div>
+            {s.watch?.length ? (
+              <div className="mt-4 rounded-lg border border-ds-warning/30 bg-ds-warning-subtle/50 p-3">
+                <div className="mb-1.5 text-xs font-bold text-ds-warning">{t('check.watch')}</div>
+                <List items={s.watch} tone="text-ds-warning" icon={AlertTriangle} empty={t('check.none')} />
+              </div>
+            ) : null}
+
+            <DistanceLadder distances={s.visual?.distances} />
+
+            <details className="group mt-3 rounded-lg border border-ds-border-subtle px-3 py-2">
+              <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-bold text-ds-success">
+                <CheckCircle2 size={14} aria-hidden />
+                <span className="flex-1">{t('check.good')}</span>
+                <span className="rounded-full bg-ds-success-subtle px-2 py-0.5 text-[10.5px]">{s.good?.length || 0}</span>
+                <ChevronDown size={14} className="text-ds-text-tertiary transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="mt-2">
+                <List items={s.good} tone="text-ds-success" icon={CheckCircle2} empty={t('check.none')} />
+              </div>
+            </details>
 
             <div className="mt-4 rounded-lg bg-ds-surface-sunken p-3">
               <div className="text-xs font-bold text-ds-text-primary">
                 {t('check.land')} · <Term k="circle rate">{lang === 'hi' ? 'सर्कल रेट' : 'circle rate'}</Term>
               </div>
-              <ul className="mt-1.5 space-y-1 text-[13px] leading-5 text-ds-text-primary">
+              <PriceBar
+                circle={s.land.circleRatePerSqYd}
+                estimate={s.land.estimatePerSqYd}
+                low={s.land.lowPerSqYd}
+                high={s.land.highPerSqYd}
+                offered={costInputs?.pricePerSqYd}
+              />
+              <ul className="mt-2 space-y-1 text-[12.5px] leading-5 text-ds-text-primary">
                 {s.land.lines.map((line) => (
                   <li key={line}>{line}</li>
                 ))}

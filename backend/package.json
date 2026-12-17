@@ -27,7 +27,8 @@
     "refresh:zone-features": "node scripts/refresh-zone-features.js",
     "alerts:run": "node scripts/run-investor-alerts.js",
     "trust:refresh": "node scripts/trust/refresh-all.js",
-    "trust:aqi": "node scripts/trust/refresh-all.js aqi"
+    "trust:aqi": "node scripts/trust/refresh-all.js aqi",
+    "db:trust": "node db/apply-trust-data.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

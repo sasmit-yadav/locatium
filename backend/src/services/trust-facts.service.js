@@ -13,24 +13,31 @@ const PT = 'ST_SetSRID(ST_MakePoint($1, $2), 4326)';
 const SOURCES_TTL_MS = 5 * 60 * 1000;
 let sourcesCache = { at: 0, rows: null };
 
+/** Rows, or null when the query failed (e.g. the table is not migrated on this database). */
 async function safe(pool, sql, params) {
   try {
     const { rows } = await pool.query(sql, params);
     return rows;
   } catch {
-    return [];
+    return null;
   }
 }
+
+/** A register counts as loaded only after one successful import with rows in it. */
+const loaded = (sources, key) => {
+  const s = sources && sources[key];
+  return Boolean(s && s.lastFetchedAt && s.lastStatus === 'ok');
+};
 
 /** data_sources rows keyed by source_key (cached a few minutes). */
 async function loadSources(pool) {
   if (sourcesCache.rows && Date.now() - sourcesCache.at < SOURCES_TTL_MS) return sourcesCache.rows;
-  const rows = await safe(
+  const rows = (await safe(
     pool,
     `SELECT source_key, name, agency, url, licence, attribution, storage_basis, refresh_cadence,
             last_fetched_at, source_published_at, last_status, row_count
      FROM data_sources`
-  );
+  )) || [];
   const map = Object.fromEntries(
     rows.map((r) => [
       r.source_key,
@@ -49,7 +56,8 @@ async function loadSources(pool) {
       },
     ])
   );
-  sourcesCache = { at: Date.now(), rows: map };
+  // An empty answer (tables not migrated yet) is not cached, so a fresh import shows up at once.
+  if (rows.length) sourcesCache = { at: Date.now(), rows: map };
   return map;
 }
 
@@ -65,30 +73,35 @@ function freshness(source, now = Date.now()) {
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
-const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+// DATE columns are read as 'YYYY-MM-DD' text: turning them into JS Dates shifts the day in IST.
+const iso = (d) => (d ? String(d).slice(0, 10) : null);
 
-async function licenceFacts(pool, location) {
-  const colonies = await safe(
+async function licenceFacts(pool, location, sources) {
+  const colonies = (await safe(
     pool,
     `SELECT id, license_no, developer, purpose, sector_no, town
      FROM licensed_colony WHERE geom IS NOT NULL AND ST_Contains(geom, ${PT}) LIMIT 3`,
     [location.lng, location.lat]
-  );
+  )) || [];
   if (!colonies.length) return null;
   const c = colonies[0];
   const keys = [...new Set(colonies.flatMap((x) => licenceKeys(x.license_no)))];
-  const register = keys.length
+  const registerLoaded = loaded(sources, 'dtcp_licences');
+  const registerRows = keys.length && registerLoaded
     ? await safe(
         pool,
-        `SELECT file_case_id, licence_no, colony_name, issue_date, purpose, valid_upto, developer, developer_norm,
+        `SELECT file_case_id, licence_no, colony_name, issue_date::text AS issue_date, purpose, valid_upto::text AS valid_upto, developer, developer_norm,
                 has_oc, has_cc, oc_url, cc_url, map_view_url, fetched_at
          FROM dtcp_licences WHERE licence_keys && $1::text[]
          ORDER BY has_cc DESC, valid_upto DESC NULLS LAST LIMIT 5`,
         [keys]
       )
     : [];
+  // Never say "not on the register" unless the register was actually loaded and searched.
+  const registerChecked = registerLoaded && registerRows !== null && keys.length > 0;
+  const register = registerRows || [];
   const best = register[0] || null;
-  let status = 'not_on_register';
+  let status = registerChecked ? 'not_on_register' : 'unchecked';
   if (best) {
     if (register.some((r) => r.has_cc)) status = 'completed';
     else if (best.valid_upto && iso(best.valid_upto) >= today()) status = 'valid';
@@ -97,17 +110,20 @@ async function licenceFacts(pool, location) {
   }
   const developers = [...new Set([c.developer, ...register.map((r) => r.developer)].filter(Boolean))];
   const devNorms = [...new Set(developers.map(normCompany).filter((x) => x && x.length >= 4))];
-  const insolvency = devNorms.length
+  const ibbiLoaded = loaded(sources, 'ibbi_announcements');
+  const insolvencyRows = devNorms.length && ibbiLoaded
     ? await safe(
         pool,
-        `SELECT corporate_debtor, announcement_type, announced_on
+        `SELECT corporate_debtor, announcement_type, announced_on::text AS announced_on
          FROM ibbi_announcements WHERE debtor_norm = ANY($1::text[])
          ORDER BY announced_on DESC NULLS LAST LIMIT 3`,
         [devNorms]
       )
     : [];
+  const insolvency = insolvencyRows || [];
   return {
     status,
+    insolvencyChecked: ibbiLoaded && insolvencyRows !== null,
     licenceNo: String(c.license_no || '').trim() || null,
     developer: (best && best.developer) || c.developer || null,
     purpose: (best && best.purpose) || c.purpose || null,
@@ -127,33 +143,34 @@ async function licenceFacts(pool, location) {
 }
 
 async function placeFacts(pool, location) {
-  const [village] = await safe(
+  const [village] = (await safe(
     pool,
     `SELECT id, n_v_name, b_name, n_d_name FROM village_boundary
      WHERE geom IS NOT NULL AND ST_Contains(geom, ${PT}) LIMIT 1`,
     [location.lng, location.lat]
-  );
-  const [district] = await safe(
+  )) || [];
+  const [district] = (await safe(
     pool,
     `SELECT n_d_name FROM district_boundary WHERE geom IS NOT NULL AND ST_Covers(geom, ${PT}) LIMIT 1`,
     [location.lng, location.lat]
-  );
-  const [municipal] = await safe(
+  )) || [];
+  const [municipal] = (await safe(
     pool,
     `SELECT mc_name, mc_type FROM municipal_boundary WHERE geom IS NOT NULL AND ST_Contains(geom, ${PT}) LIMIT 1`,
     [location.lng, location.lat]
-  );
+  )) || [];
   return { village: village || null, district: (district && district.n_d_name) || (village && village.n_d_name) || null, municipal: municipal || null };
 }
 
-async function regularisedFacts(pool, village, municipal) {
-  if (!village) return null;
+async function regularisedFacts(pool, village, municipal, sources) {
+  if (!village || !loaded(sources, 'dtcp_regularised')) return null;
   const rows = await safe(
     pool,
     `SELECT colony_name, town, khasra_numbers, layout_url, area_acres, village_match
      FROM regularised_colonies WHERE village_id = $1 ORDER BY colony_name LIMIT 25`,
     [village.id]
   );
+  if (rows === null) return null;
   return {
     village: village.n_v_name,
     insideMunicipalLimits: Boolean(municipal),
@@ -169,18 +186,19 @@ async function regularisedFacts(pool, village, municipal) {
   };
 }
 
-async function groundwaterFacts(pool, village, municipal) {
+async function groundwaterFacts(pool, village, municipal, sources) {
+  if (!loaded(sources, 'cgwb_gwra')) return null;
   const urban = municipal && /gurugram|gurgaon|faridabad/i.test(municipal.mc_name || '')
     ? `${/farid/i.test(municipal.mc_name) ? 'faridabad' : 'gurgaon'} urban`
     : null;
   const candidates = [urban, village && village.b_name ? normName(village.b_name) : null].filter(Boolean);
   if (!candidates.length) return null;
-  const rows = await safe(
+  const rows = (await safe(
     pool,
     `SELECT unit_norm, assessment_unit, category, assessment_year, source_url
      FROM groundwater_blocks WHERE unit_norm = ANY($1::text[]) ORDER BY assessment_year DESC`,
     [candidates]
-  );
+  )) || [];
   const row = candidates.map((k) => rows.find((r) => r.unit_norm === k)).find(Boolean);
   if (!row) return { block: village ? village.b_name : null, category: null };
   return { block: row.assessment_unit, category: row.category, year: row.assessment_year, sourceUrl: row.source_url };
@@ -188,11 +206,11 @@ async function groundwaterFacts(pool, village, municipal) {
 
 async function seismicFacts(pool, district) {
   if (!district) return null;
-  const [row] = await safe(
+  const [row] = (await safe(
     pool,
     'SELECT zone_label, max_zone, is_split, note, source_url, verified FROM seismic_zones WHERE district = $1',
     [districtKey(district)]
-  );
+  )) || [];
   if (!row) return null;
   return { zone: row.zone_label, maxZone: row.max_zone, split: row.is_split, note: row.note, sourceUrl: row.source_url, verified: row.verified };
 }
@@ -202,10 +220,11 @@ async function seismicFacts(pool, district) {
  */
 async function gatherTrustFacts(pool, location) {
   if (!pool) return { available: false };
-  const [sources, licence, place] = await Promise.all([loadSources(pool), licenceFacts(pool, location), placeFacts(pool, location)]);
+  const sources = await loadSources(pool);
+  const [licence, place] = await Promise.all([licenceFacts(pool, location, sources), placeFacts(pool, location)]);
   const [regularised, groundwater, seismic] = await Promise.all([
-    regularisedFacts(pool, place.village, place.municipal),
-    groundwaterFacts(pool, place.village, place.municipal),
+    regularisedFacts(pool, place.village, place.municipal, sources),
+    groundwaterFacts(pool, place.village, place.municipal, sources),
     seismicFacts(pool, place.district),
   ]);
   return {

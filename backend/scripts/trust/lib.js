@@ -17,7 +17,11 @@ const USER_AGENT = 'LOCATIUM-data-refresh/1.0 (free public land-check app; conta
 
 function makePool() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
-  return new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+  const url = process.env.DATABASE_URL;
+  // Same rule as src/db/pool.js: hosted databases need SSL.
+  const ssl = process.env.DATABASE_SSL === 'true' ||
+    (process.env.DATABASE_SSL !== 'false' && /render\.com|neon\.tech|supabase\.co|sslmode=require/i.test(url));
+  return new Pool({ connectionString: url, max: 2, ssl: ssl ? { rejectUnauthorized: false } : undefined });
 }
 
 /** GET a URL as text (or read a local file when `--file <path>` was given). */

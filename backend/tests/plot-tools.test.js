@@ -138,6 +138,14 @@ test('plot summary is plain, bilingual and built only from measured values', () 
   assert.ok(en.checklist.every((c) => !c.url || !/igrharyana/.test(c.url)), 'no links to the dead igrharyana domain');
   assert.ok(en.checklist.every((c) => c.title && c.detail));
   assert.ok(en.land.source.verifyUrl.startsWith('https://'));
+  // Chart data: measured numbers only, nearest first, close hazards flagged.
+  const d = en.visual.distances;
+  assert.deepEqual(d.map((x) => x.km), [...d.map((x) => x.km)].sort((a, b) => a - b));
+  assert.equal(d.find((x) => x.key === 'water').tone, 'watch', 'water body 240 m away is flagged');
+  assert.equal(d.find((x) => x.key === 'lowLying').tone, 'info', 'low-lying land 2.4 km away is not');
+  assert.deepEqual(en.visual.counts, { hospitals: 25, schools: 23 });
+  assert.equal(en.visual.scores.find((x) => x.key === 'environment').value, 28);
+  assert.equal(en.visual.groundwater, null);
 });
 
 test('plot report renders a PDF in both languages', async () => {

@@ -27,6 +27,7 @@ const T = {
     licNoDate: (no) => `Inside a DTCP-licensed colony (licence ${no}); validity date not shown on the register`,
     licMissing: (no) => `Colony licence ${no} was not found on the DTCP register — verify it with DTCP before paying`,
     licNone: 'Not inside any DTCP-licensed colony on our map. If a dealer calls it a colony, ask for the licence number.',
+    licUnchecked: (no) => `Our map shows a DTCP colony licence here (${no}). Check its validity on the DTCP licence register.`,
     licOc: 'Occupation certificate (OC) issued for part of the colony',
     ibbi: (c, type, d) =>
       `Possible match: the developer name matches “${c}”, which has an IBBI ${type === 'liquidation' ? 'liquidation' : 'insolvency'} notice (${d}). Check on IBBI before paying.`,
@@ -48,6 +49,8 @@ const T = {
       acquisition: 'Government acquisition notices for this exact khasra — ask the Tehsil / Revenue office',
       zoning: 'The exact land use of this plot in the Development Plan — check the DTCP plan',
       lic: 'Whether this plot is inside a licensed colony — our colony map may be incomplete',
+      licReg: 'Whether this colony licence is still valid — the DTCP register is not loaded yet',
+      ibbi: 'Whether the developer faces insolvency — search the developer name on IBBI',
       gw: 'Groundwater status for this block',
       seis: 'Earthquake zone for this district (not yet verified)',
     },
@@ -59,6 +62,7 @@ const T = {
     licNoDate: (no) => `DTCP से लाइसेंस वाली कॉलोनी के अंदर (लाइसेंस ${no}); रजिस्टर में वैधता तारीख़ नहीं है`,
     licMissing: (no) => `कॉलोनी लाइसेंस ${no} DTCP रजिस्टर में नहीं मिला — पैसे देने से पहले DTCP से जाँचें`,
     licNone: 'हमारे नक्शे में यह किसी DTCP लाइसेंस वाली कॉलोनी के अंदर नहीं है। डीलर इसे कॉलोनी बताए तो लाइसेंस नंबर माँगें।',
+    licUnchecked: (no) => `हमारे नक्शे में यहाँ DTCP कॉलोनी लाइसेंस (${no}) दिखता है। इसकी वैधता DTCP लाइसेंस रजिस्टर पर जाँचें।`,
     licOc: 'कॉलोनी के कुछ हिस्से का ऑक्यूपेशन सर्टिफ़िकेट (OC) जारी हुआ है',
     ibbi: (c, type, d) =>
       `संभावित मिलान: डेवलपर का नाम “${c}” से मिलता है, जिस पर IBBI का ${type === 'liquidation' ? 'परिसमापन (liquidation)' : 'दिवाला (insolvency)'} नोटिस है (${d})। पैसे देने से पहले IBBI पर जाँचें।`,
@@ -80,6 +84,8 @@ const T = {
       acquisition: 'इस खसरे पर सरकारी अधिग्रहण नोटिस — तहसील / राजस्व कार्यालय से पूछें',
       zoning: 'डेवलपमेंट प्लान में इस प्लॉट का सही भू-उपयोग — DTCP प्लान देखें',
       lic: 'क्या यह प्लॉट लाइसेंस वाली कॉलोनी में है — हमारा कॉलोनी नक्शा अधूरा हो सकता है',
+      licReg: 'क्या यह कॉलोनी लाइसेंस अभी मान्य है — DTCP रजिस्टर अभी लोड नहीं हुआ',
+      ibbi: 'क्या डेवलपर पर दिवाला कार्यवाही है — IBBI पर डेवलपर का नाम खोजें',
       gw: 'इस ब्लॉक का भूजल स्तर',
       seis: 'इस ज़िले का भूकंप ज़ोन (अभी जाँचा नहीं गया)',
     },
@@ -126,9 +132,13 @@ function buildTrustSection(trust, { lang = 'en', sector = null } = {}) {
     else if (lic.status === 'valid') facts.push({ ...base, tone: 'good', text: t.licValid(no, fmtDate(lic.validUpto, L)) });
     else if (lic.status === 'validity_passed') facts.push({ ...base, tone: 'watch', text: t.licLapsed(no, fmtDate(lic.validUpto, L)) });
     else if (lic.status === 'no_validity_date') facts.push({ ...base, tone: 'info', text: t.licNoDate(no) });
-    else facts.push({ ...base, tone: 'watch', text: t.licMissing(no) });
+    else if (lic.status === 'unchecked') {
+      facts.push({ ...base, tone: 'info', text: t.licUnchecked(no), link: LINKS.dtcpLicences });
+      unknowns.push(t.unknown.licReg);
+    } else facts.push({ ...base, tone: 'watch', text: t.licMissing(no) });
     const last = facts[facts.length - 1];
     if (lic.mapViewUrl) last.link = lic.mapViewUrl;
+    if (lic.insolvencyChecked === false) unknowns.push(t.unknown.ibbi);
     if (lic.hasOc && !lic.hasCc) last.detail = t.licOc;
     const notice = (lic.insolvency || [])[0];
     if (notice) {

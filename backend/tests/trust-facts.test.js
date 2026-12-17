@@ -108,3 +108,32 @@ test('private columns never leave the API', () => {
   const sql = publicPropsSql('t');
   assert.ok(/[{,]owner_name[,}]/.test(sql) && sql.includes("- 'geom'"));
 });
+
+test('a database without the registers never claims "not on the register"', async () => {
+  const { gatherTrustFacts } = require('../src/services/trust-facts.service');
+  // Like a production DB before trust_data.sql: the map layers exist, the registers do not.
+  const pool = {
+    async query(sql) {
+      if (/data_sources|dtcp_licences|ibbi_announcements|groundwater_blocks|seismic_zones|regularised_colonies/.test(sql)) {
+        throw new Error('relation does not exist');
+      }
+      if (/FROM licensed_colony/.test(sql)) return { rows: [{ id: 1, license_no: '49 of 2011', developer: 'Raheja Developers' }] };
+      if (/FROM village_boundary/.test(sql)) return { rows: [{ id: 9, n_v_name: 'Shikohpur', b_name: 'GURGAON', n_d_name: 'Gurgaon' }] };
+      if (/FROM district_boundary/.test(sql)) return { rows: [{ n_d_name: 'Gurgaon' }] };
+      return { rows: [] };
+    },
+  };
+  const trust = await gatherTrustFacts(pool, { lat: 28.37, lng: 76.97 });
+  assert.equal(trust.licence.status, 'unchecked');
+  assert.equal(trust.groundwater, null);
+  const en = buildTrustSection(trust, { lang: 'en', sector: 'residential' });
+  const lic = en.facts.find((f) => f.key === 'licence');
+  assert.equal(lic.tone, 'info');
+  assert.ok(!/not found/i.test(lic.text), lic.text);
+  assert.ok(!en.facts.some((f) => f.key === 'regularised'), 'no "none found" claim from an empty list');
+  assert.ok(en.unknowns.some((u) => /still valid/.test(u)));
+  assert.ok(en.unknowns.some((u) => /insolvency/.test(u)));
+  const hi = buildTrustSection(trust, { lang: 'hi', sector: 'residential' });
+  assert.equal(hi.facts.length, en.facts.length);
+  assert.equal(hi.unknowns.length, en.unknowns.length);
+});
